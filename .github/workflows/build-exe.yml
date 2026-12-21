@@ -1,0 +1,22 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Package App
+        run: |
+          npx nativefier "https://yepimjustsomeone2238-a11y.github.io/IdunnoYet/" --name "MyApp" --icon icon.jpg
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyApp-Windows
+          path: MyApp-win32-x64/
