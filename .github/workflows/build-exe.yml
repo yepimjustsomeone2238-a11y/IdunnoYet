@@ -4,6 +4,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -12,11 +15,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Package App
+
+      - name: Create single EXE
         run: |
-          npx nativefier "https://yepimjustsomeone2238-a11y.github.io/IdunnoYet/" --name "MyApp" --icon icon.jpg
-      - name: Upload EXE
-        uses: actions/upload-artifact@v4
+          npx nativefier "https://yepimjustsomeone2238-a11y.github.io/IdunnoYet/" --name "MyApp" --icon icon.jpg --portable
+
+      - name: Find EXE file
+        id: find_exe
+        shell: bash
+        run: |
+          EXE_PATH=$(find . -name "*.exe" | head -n 1)
+          echo "exe_path=$EXE_PATH" >> $GITHUB_OUTPUT
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: MyApp-Windows
-          path: MyApp-win32-x64/
+          tag_name: v1.0
+          name: "Скачать MyApp для Windows"
+          files: ${{ steps.find_exe.outputs.exe_path }}
