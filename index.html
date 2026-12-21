@@ -1,12 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru">
 <head>
-  <!-- твои текущие теги -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Моё приложение</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!-- твой контент -->
+
+  <h1>Привет! Моё приложение работает</h1>
+  <p>Теперь его можно установить на телефон или компьютер.</p>
+
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
     }
   </script>
 </body>
+</html>
