@@ -1,0 +1,12 @@
+<head>
+  <!-- твои текущие теги -->
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!-- твой контент -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
+</body>
