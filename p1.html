@@ -8,156 +8,279 @@
   <link rel="icon" href="icon.jpg" type="image/jpeg">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="theme-gradient">
+<body>
 
 <div class="tg-layout">
-  <!-- Левая колонка: Чаты и контакты -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <button id="open-settings" class="icon-btn" title="Настройки">☰</button>
-      <input type="text" id="search-users" placeholder="Поиск по нику или @user...">
+      <button id="open-settings" class="icon-btn" title="Меню и настройки">☰</button>
+      <input type="text" id="search-users" placeholder="Поиск людей (@user) и групп...">
+      <button id="open-create-group" class="icon-btn" title="Создать группу или канал">＋</button>
     </div>
 
-    <div id="verify-bar" class="verify-bar" style="display:none;">
-      <span>⚠️ Почта не подтверждена</span>
-      <button id="open-verify-modal">Подтвердить</button>
+    <div class="folder-tabs">
+      <button class="folder-btn active" data-folder="all">Все</button>
+      <button class="folder-btn" data-folder="private">Личные</button>
+      <button class="folder-btn" data-folder="group">Группы</button>
+      <button class="folder-btn" data-folder="channel">Каналы</button>
     </div>
 
     <div class="chat-list" id="chat-list">
-      <div class="chat-item active" data-chat="global" data-title="🌸 Общий чат">
-        <div class="avatar">🌸</div>
+      <!-- Избранное (Saved Messages) -->
+      <div class="chat-item pinned-sys" data-chat="saved" data-type="private">
+        <div class="avatar saved-av">🔖</div>
         <div class="chat-info">
-          <div class="chat-name">Общий чат</div>
-          <div class="chat-sub">Все участники сервера</div>
+          <div class="chat-name">Избранное</div>
+          <div class="chat-sub">Ваши личные заметки и сохранённое</div>
+        </div>
+      </div>
+
+      <!-- Системный бот Sakura + Поддержка -->
+      <div class="chat-item pinned-sys" data-chat="sakura_bot" data-type="private">
+        <div class="avatar bot-av">🌸</div>
+        <div class="chat-info">
+          <div class="chat-name">Sakura <span class="verified-tick">✔</span></div>
+          <div class="chat-sub">Уведомления входа, коды и поддержка</div>
+        </div>
+      </div>
+
+      <!-- Встроенный ИИ-помощник Sakura AI -->
+      <div class="chat-item pinned-sys" data-chat="sakura_ai" data-type="private">
+        <div class="avatar ai-av">✨</div>
+        <div class="chat-info">
+          <div class="chat-name">Sakura AI <span class="bot-tag">БОТ</span></div>
+          <div class="chat-sub">Помощник по функциям приложения</div>
+        </div>
+      </div>
+
+      <!-- Общий чат -->
+      <div class="chat-item active" data-chat="global" data-type="group">
+        <div class="avatar">🌺</div>
+        <div class="chat-info">
+          <div class="chat-name">Общий чат Sakura</div>
+          <div class="chat-sub">Все участники пространства</div>
         </div>
       </div>
     </div>
   </aside>
 
-  <!-- Правая колонка: Окно переписки -->
   <main class="chat-main">
     <header class="chat-header">
-      <div id="chat-header-info" class="clickable-header" title="Нажмите, чтобы открыть профиль">
-        <div id="current-chat-title" class="chat-title">🌸 Общий чат</div>
-        <div id="current-chat-sub" class="chat-sub">Все участники</div>
+      <div id="chat-header-info" class="clickable-header">
+        <div id="current-chat-title" class="chat-title">🌺 Общий чат Sakura</div>
+        <div id="current-chat-sub" class="chat-sub">нажмите для просмотра информации</div>
       </div>
-      <select id="theme-select">
-        <option value="theme-gradient">✨ Перелив</option>
-        <option value="theme-sakura">🌸 Сакура</option>
-        <option value="theme-dark">🌙 Ночь</option>
-      </select>
+      <select id="quick-wp-select" title="Быстрая смена обоев"></select>
     </header>
+
+    <div id="pinned-bar" class="pinned-bar" style="display:none;">
+      <div class="reply-bar-content">
+        <b>📌 Закреплённое сообщение</b>
+        <span id="pinned-text"></span>
+      </div>
+      <button id="unpin-btn" class="icon-btn">✕</button>
+    </div>
 
     <div id="messages" class="messages-area"></div>
 
-    <div class="input-bar">
+    <div id="reply-bar" class="reply-bar" style="display:none;">
+      <div class="reply-bar-content">
+        <b id="reply-bar-title">Ответ</b>
+        <span id="reply-bar-text">Текст...</span>
+      </div>
+      <button id="cancel-reply" class="icon-btn">✕</button>
+    </div>
+
+    <div id="channel-readonly-bar" class="readonly-bar" style="display:none;"></div>
+
+    <div id="input-bar" class="input-bar">
       <input type="text" id="msg-input" placeholder="Написать сообщение...">
       <button id="send-btn" class="send-btn">➤</button>
     </div>
   </main>
 </div>
-<!-- Модалка подтверждения почты -->
-<div id="verify-modal" class="modal" style="display:none;">
-  <div class="modal-card center-card">
-    <div class="big-emoji">📩</div>
-    <h3>Проверьте вашу почту</h3>
-    <p id="verify-email-text" class="small-info"></p>
-    <p class="small-info">Мы отправили письмо со ссылкой. Перейдите по ней (проверьте папку <b>Спам</b>), а затем нажмите кнопку ниже:</p>
-    <button id="check-verify-btn" class="btn-primary">✅ Я подтвердил почту — проверить</button>
-    <button id="resend-verify-btn" class="btn-secondary">Отправить письмо повторно</button>
-    <button id="close-verify-modal" class="btn-link">Позже</button>
-    <p id="verify-status" class="status-text"></p>
+<!-- Создание группы / канала -->
+<div id="create-group-modal" class="modal" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Создать сообщество</h3>
+      <button id="close-create-group" class="icon-btn">✕</button>
+    </div>
+    <label>Тип</label>
+    <select id="new-group-type">
+      <option value="group">👥 Группа (общаются все)</option>
+      <option value="channel">📢 Канал (пишут только админы)</option>
+    </select>
+    <label>Доступность</label>
+    <select id="new-group-public">
+      <option value="true">🌍 Публичное (видно в поиске)</option>
+      <option value="false">🔒 Приватное (по приглашению)</option>
+    </select>
+    <label>Название *</label>
+    <input type="text" id="new-group-title" placeholder="Название сообщества">
+    <label>Описание</label>
+    <input type="text" id="new-group-desc" placeholder="Описание...">
+    <button id="submit-create-group" class="btn-primary">Создать</button>
   </div>
 </div>
 
-<!-- Карточка просмотра чужого профиля (по клику на юзера) -->
+<!-- Информация о группе и участники -->
+<div id="group-info-modal" class="modal" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="ginfo-title">Группа</h3>
+      <button id="close-group-info" class="icon-btn">✕</button>
+    </div>
+    <p id="ginfo-meta" class="badge"></p>
+    <p id="ginfo-desc" class="bio-box"></p>
+    <div id="ginfo-invite-box" class="col-gap" style="display:none;">
+      <label>Добавить по @username</label>
+      <div class="row-gap">
+        <div class="at-input-wrap" style="flex:1;">
+          <span class="at-prefix">@</span>
+          <input type="text" id="ginfo-invite-input" placeholder="username">
+        </div>
+        <button id="ginfo-invite-btn" class="btn-secondary">Добавить</button>
+      </div>
+    </div>
+    <label id="ginfo-members-count">Участники</label>
+    <div id="ginfo-members-list" class="members-list"></div>
+    <button id="ginfo-join-btn" class="btn-primary" style="display:none;">➕ Вступить</button>
+    <button id="ginfo-leave-btn" class="btn-danger" style="display:none;">🚪 Покинуть</button>
+  </div>
+</div>
+
+<!-- Карточка профиля пользователя -->
 <div id="user-modal" class="modal" style="display:none;">
   <div class="modal-card">
     <div class="modal-header">
-      <h3>Профиль пользователя</h3>
+      <h3>Профиль</h3>
       <button id="close-user-modal" class="icon-btn">✕</button>
     </div>
     <div class="profile-banner">
       <div id="view-avatar" class="avatar large-avatar">U</div>
       <div>
         <h3 id="view-name">Имя</h3>
-        <p id="view-username" class="small-info">@username</p>
+        <p id="view-username" class="copyable-user">@username</p>
       </div>
     </div>
-    <p id="view-role" class="badge">Участник</p>
+    <p id="view-role" class="badge"></p>
     <label>О себе</label>
-    <p id="view-bio" class="bio-box">Пользователь пока ничего не написал о себе.</p>
+    <p id="view-bio" class="bio-box"></p>
     <div id="view-phone-block">
       <label>Телефон</label>
       <p id="view-phone" class="small-info"></p>
     </div>
-    <button id="write-user-btn" class="btn-primary">💬 Написать личное сообщение</button>
+    <button id="write-user-btn" class="btn-primary">💬 Написать сообщение</button>
   </div>
 </div>
 
-<!-- Настройки аккаунта (в стиле Telegram / Discord) -->
+<!-- Настройки Sakura Chat -->
 <div id="settings-modal" class="modal" style="display:none;">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3>⚙️ Настройки</h3>
-      <button id="close-settings" class="icon-btn">✕</button>
-    </div>
-
-    <div class="tabs">
-      <button class="tab active" data-stab="tab-prof">Профиль</button>
-      <button class="tab" data-stab="tab-priv">Приватность</button>
-      <button class="tab" data-stab="tab-sec">Безопасность</button>
-    </div>
-
-    <!-- Вкладка 1: Профиль -->
-    <div id="tab-prof" class="stab-content col-gap">
-      <p id="profile-role" class="badge"></p>
-      <label>Никнейм (виден всем)</label>
-      <input type="text" id="set-nick">
-      <label>Имя пользователя (@username)</label>
-      <input type="text" id="set-username">
-      <label>О себе (статус как в Discord)</label>
-      <input type="text" id="set-bio" placeholder="Например: Люблю сакуру и код 🌸">
-      <label>Номер телефона</label>
-      <input type="tel" id="set-phone" placeholder="+380...">
-    </div>
-
-    <!-- Вкладка 2: Конфиденциальность -->
-    <div id="tab-priv" class="stab-content col-gap" style="display:none;">
-      <label>Кто видит мой номер телефона</label>
-      <select id="priv-phone">
-        <option value="nobody">Никто (скрыт)</option>
-        <option value="all">Все пользователи</option>
-      </select>
-      <label>Кто может писать мне личные сообщения</label>
-      <select id="priv-dm">
-        <option value="all">Все пользователи</option>
-        <option value="nobody">Никто (закрыть ЛС)</option>
-      </select>
-    </div>
-
-    <!-- Вкладка 3: Безопасность и почта -->
-    <div id="tab-sec" class="stab-content col-gap" style="display:none;">
-      <label>Привязанная почта (скрыта)</label>
-      <div class="row-gap">
-        <input type="text" id="masked-email" readonly>
-        <button id="toggle-email-btn" class="btn-secondary" title="Показать/скрыть">👁️</button>
+  <div class="tg-settings-window">
+    <div class="settings-nav">
+      <div class="settings-user-mini">
+        <div id="nav-avatar" class="avatar">U</div>
+        <div class="chat-info">
+          <div id="nav-name" class="chat-name">Имя</div>
+          <div id="nav-username" class="chat-sub">@username</div>
+        </div>
       </div>
-      <p id="sec-verify-badge" class="small-info"></p>
-      <label>Привязать новую почту</label>
-      <div class="row-gap">
-        <input type="email" id="set-new-email" placeholder="Введите новый email">
-        <button id="bind-email-btn" class="btn-secondary">Сменить</button>
-      </div>
-      <button id="sec-reset-pass" class="btn-link">Отправить письмо для смены пароля</button>
+      <button class="nav-item active" data-sec="sec-profile">👤 Мой профиль</button>
+      <button class="nav-item" data-sec="sec-privacy">🔒 Конфиденциальность</button>
+      <button class="nav-item" data-sec="sec-security">🛡️ Безопасность и почта</button>
+      <button class="nav-item" data-sec="sec-appearance">🎨 Обои (20)</button>
+      <button class="nav-item premium-nav" data-sec="sec-premium">⭐ Sakura Premium</button>
+      <div class="nav-spacer"></div>
+      <button id="logout-btn" class="nav-item danger-nav">🚪 Выйти</button>
     </div>
 
-    <button id="save-profile-btn" class="btn-primary">Сохранить настройки</button>
-    <button id="logout-btn" class="btn-danger">Выйти из аккаунта</button>
-    <p id="settings-status" class="status-text"></p>
+    <div class="settings-body">
+      <div class="modal-header">
+        <h3 id="settings-section-title">Мой профиль</h3>
+        <button id="close-settings" class="icon-btn">✕</button>
+      </div>
+
+      <div id="sec-profile" class="sec-panel col-gap">
+        <p id="profile-role" class="badge"></p>
+        <label>Имя</label>
+        <input type="text" id="set-nick">
+        <label>Имя пользователя (уникальный @username)</label>
+        <div class="at-input-wrap">
+          <span class="at-prefix">@</span>
+          <input type="text" id="set-username" placeholder="username">
+        </div>
+        <p id="username-check-msg" class="hint-text"></p>
+        <label>О себе</label>
+        <input type="text" id="set-bio" maxlength="120" placeholder="О себе...">
+        <label>Телефон</label>
+        <input type="tel" id="set-phone" placeholder="+380...">
+      </div>
+
+      <div id="sec-privacy" class="sec-panel col-gap" style="display:none;">
+        <label>Номер телефона видят</label>
+        <select id="priv-phone">
+          <option value="nobody">Никто</option>
+          <option value="all">Все</option>
+        </select>
+        <label>Личные сообщения могут писать</label>
+        <select id="priv-dm">
+          <option value="all">Все</option>
+          <option value="nobody">Никто</option>
+        </select>
+        <label class="toggle-row">
+          <span>Скрывать статус «в сети»</span>
+          <input type="checkbox" id="priv-hide-online">
+        </label>
+      </div>
+
+      <div id="sec-security" class="sec-panel col-gap" style="display:none;">
+        <label>Привязанная почта</label>
+        <div class="row-gap">
+          <input type="text" id="masked-email" readonly>
+          <button id="toggle-email-btn" class="btn-secondary">👁️</button>
+        </div>
+        <p id="sec-verify-badge" class="small-info"></p>
+        <label>Привязать / сменить почту</label>
+        <div class="row-gap">
+          <input type="email" id="set-new-email" placeholder="Новая почта">
+          <button id="bind-email-btn" class="btn-secondary">Привязать</button>
+        </div>
+      </div>
+
+      <div id="sec-appearance" class="sec-panel col-gap" style="display:none;">
+        <label>Выберите фон (20 вариантов)</label>
+        <div id="wp-grid" class="wp-grid"></div>
+        <label>Размер шрифта</label>
+        <select id="set-font-size">
+          <option value="13px">Мелкий</option>
+          <option value="15px" selected>Обычный</option>
+          <option value="17px">Крупный</option>
+        </select>
+      </div>
+
+      <div id="sec-premium" class="sec-panel col-gap" style="display:none;">
+        <div class="premium-card">
+          <h4>⭐ Sakura Premium</h4>
+          <p>Звёздочка возле ника, режим призрака, секунды во времени и компактный режим.</p>
+          <div class="price-tag">Цена сейчас: <b>$0.00 / навсегда</b></div>
+          <button id="buy-premium-btn" class="btn-premium">Активировать за 0$</button>
+        </div>
+        <div id="premium-features" style="display:none;" class="col-gap">
+          <label class="toggle-row"><span>👻 Режим призрака</span><input type="checkbox" id="prem-ghost"></label>
+          <label class="toggle-row"><span>⏱️ Секунды во времени</span><input type="checkbox" id="prem-seconds"></label>
+          <label class="toggle-row"><span>📑 Компактные чаты</span><input type="checkbox" id="prem-compact"></label>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <button id="save-profile-btn" class="btn-primary">Сохранить</button>
+      </div>
+    </div>
   </div>
 </div>
 
+<div id="toast-container" class="toast-container"></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
