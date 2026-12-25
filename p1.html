@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sakura Chat</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-gradient">
+
+<div class="tg-layout">
+  <!-- Левая колонка: Чаты и профиль -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <button id="open-settings" class="icon-btn" title="Настройки профиля">☰</button>
+      <input type="text" id="search-users" placeholder="Поиск людей или @username...">
+    </div>
+
+    <div id="verify-bar" class="verify-bar" style="display:none;">
+      <span>⚠️ Почта не подтверждена</span>
+      <button id="send-verify-btn">Подтвердить</button>
+    </div>
+
+    <div class="chat-list" id="chat-list">
+      <div class="chat-item active" data-chat="global" data-title="🌸 Общий чат">
+        <div class="avatar">🌸</div>
+        <div class="chat-info">
+          <div class="chat-name">Общий чат</div>
+          <div class="chat-sub">Все участники мессенджера</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Правая колонка: Окно переписки -->
+  <main class="chat-main">
+    <header class="chat-header">
+      <div>
+        <div id="current-chat-title" class="chat-title">🌸 Общий чат</div>
+        <div id="current-chat-sub" class="chat-sub">В сети</div>
+      </div>
+      <div class="header-right">
+        <select id="theme-select">
+          <option value="theme-gradient">✨ Перелив</option>
+          <option value="theme-sakura">🌸 Сакура</option>
+          <option value="theme-dark">🌙 Ночь</option>
+        </select>
+      </div>
+    </header>
+
+    <div id="messages" class="messages-area"></div>
+
+    <div class="input-bar">
+      <input type="text" id="msg-input" placeholder="Написать сообщение...">
+      <button id="send-btn" class="send-btn">➤</button>
+    </div>
+  </main>
+</div>
+
+<!-- Модальное окно настроек (как в Telegram) -->
+<div id="settings-modal" class="modal" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Настройки аккаунта</h3>
+      <button id="close-settings" class="icon-btn">✕</button>
+    </div>
+    <p id="profile-role" class="badge">Роль: Участник</p>
+    <p id="profile-email-status" class="small-info"></p>
+
+    <label>Имя / Никнейм</label>
+    <input type="text" id="set-nick">
+
+    <label>Имя пользователя (@username)</label>
+    <input type="text" id="set-username">
+
+    <label>Номер телефона</label>
+    <input type="tel" id="set-phone" placeholder="+380...">
+
+    <label>Привязать новую почту</label>
+    <div class="row-gap">
+      <input type="email" id="set-new-email" placeholder="Новая почта">
+      <button id="bind-email-btn" class="btn-secondary">Привязать</button>
+    </div>
+
+    <button id="save-profile-btn" class="btn-primary">Сохранить изменения</button>
+    <button id="logout-btn" class="btn-danger">Выйти из аккаунта</button>
+    <p id="settings-status" class="status-text"></p>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

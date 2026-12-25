@@ -3,48 +3,41 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sakura Chat</title>
+  <title>Sakura Chat — Вход</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.jpg" type="image/jpeg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="theme-gradient">
 
-<div class="app-window">
-  <div class="header">
-    <div class="title">🌸 Sakura Chat</div>
-    <div class="header-actions">
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-top">
+      <span class="logo">🌸 Sakura Chat</span>
       <select id="theme-select" title="Выбрать фон">
         <option value="theme-gradient">✨ Перелив</option>
         <option value="theme-sakura">🌸 Сакура</option>
         <option value="theme-dark">🌙 Ночь</option>
       </select>
-      <button id="logout-btn" class="btn-danger" style="display:none;">Выйти</button>
     </div>
-  </div>
 
-  <!-- Экран входа / регистрации -->
-  <div id="auth-box" class="auth-card">
-    <h2>Добро пожаловать</h2>
-    <input type="text" id="nickname" placeholder="Ваш никнейм (для регистрации)">
-    <input type="email" id="email" placeholder="Почта (для безопасности)">
-    <input type="password" id="password" placeholder="Пароль (от 6 символов)">
-    <button id="login-btn">Войти</button>
-    <button id="reg-btn" class="btn-accent">Создать аккаунт</button>
-    <p id="auth-msg" class="status-text"></p>
-  </div>
+    <div class="tabs">
+      <button id="tab-login" class="tab active">Вход</button>
+      <button id="tab-reg" class="tab">Регистрация</button>
+    </div>
 
-  <!-- Экран чата -->
-  <div id="chat-box" style="display:none;">
-    <div id="verify-banner" class="verify-banner" style="display:none;">
-      <span>⚠️ Почта не подтверждена.</span>
-      <button id="resend-verify">Отправить письмо</button>
+    <div id="reg-fields" style="display:none;" class="col-gap">
+      <input type="text" id="reg-nick" placeholder="Имя / Никнейм *">
+      <input type="text" id="reg-username" placeholder="@username (необязательно)">
+      <input type="tel" id="reg-phone" placeholder="Телефон (например, +380...)">
     </div>
-    <div id="messages"></div>
-    <div class="input-area">
-      <input type="text" id="msg-input" placeholder="Сообщение...">
-      <button id="send-btn">➤</button>
-    </div>
+
+    <input type="email" id="auth-email" placeholder="Почта (для привязки и входа) *">
+    <input type="password" id="auth-pass" placeholder="Пароль (от 6 символов) *">
+
+    <button id="submit-auth" class="btn-primary">Войти</button>
+    <button id="reset-pass" class="btn-link">Забыли пароль? Сбросить по почте</button>
+    <p id="auth-status" class="status-text"></p>
   </div>
 </div>
 
