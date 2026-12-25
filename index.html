@@ -3,32 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Мой мессенджер</title>
+  <title>Sakura Chat</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.jpg" type="image/jpeg">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="theme-gradient">
 
-<div class="container">
+<div class="app-window">
   <div class="header">
-    <span>⚡ Чат</span>
-    <button id="logout-btn" class="btn-logout">Выйти</button>
+    <div class="title">🌸 Sakura Chat</div>
+    <div class="header-actions">
+      <select id="theme-select" title="Выбрать фон">
+        <option value="theme-gradient">✨ Перелив</option>
+        <option value="theme-sakura">🌸 Сакура</option>
+        <option value="theme-dark">🌙 Ночь</option>
+      </select>
+      <button id="logout-btn" class="btn-danger" style="display:none;">Выйти</button>
+    </div>
   </div>
 
-  <div id="auth-box">
-    <h3>Вход / Регистрация</h3>
-    <input type="email" id="email" placeholder="Email (например, user@mail.com)">
-    <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
+  <!-- Экран входа / регистрации -->
+  <div id="auth-box" class="auth-card">
+    <h2>Добро пожаловать</h2>
+    <input type="text" id="nickname" placeholder="Ваш никнейм (для регистрации)">
+    <input type="email" id="email" placeholder="Почта (для безопасности)">
+    <input type="password" id="password" placeholder="Пароль (от 6 символов)">
     <button id="login-btn">Войти</button>
-    <button id="reg-btn" class="btn-green">Создать аккаунт</button>
-    <p id="auth-error" class="error-text"></p>
+    <button id="reg-btn" class="btn-accent">Создать аккаунт</button>
+    <p id="auth-msg" class="status-text"></p>
   </div>
 
-  <div id="chat-box">
+  <!-- Экран чата -->
+  <div id="chat-box" style="display:none;">
+    <div id="verify-banner" class="verify-banner" style="display:none;">
+      <span>⚠️ Почта не подтверждена.</span>
+      <button id="resend-verify">Отправить письмо</button>
+    </div>
     <div id="messages"></div>
     <div class="input-area">
-      <input type="text" id="msg-input" placeholder="Написать сообщение...">
+      <input type="text" id="msg-input" placeholder="Сообщение...">
       <button id="send-btn">➤</button>
     </div>
   </div>
