@@ -1,17 +1,17 @@
-import { initializeApp } from "https://gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
-import { getDatabase, ref, push, onChildAdded } from "https://gstatic.com";
+const base = "https://gstatic.com" + "/firebasejs/10.12.2/";
+const { initializeApp } = await import(base + "firebase-app.js");
+const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } = await import(base + "firebase-auth.js");
+const { getDatabase, ref, push, onChildAdded } = await import(base + "firebase-database.js");
 
-
-// ВСТАВЬ СВОИ ДАННЫЕ ИЗ FIREBASE СЮДА:
+// ЗАМЕНИ НА СВОИ ДАННЫЕ ИЗ FIREBASE:
 const firebaseConfig = {
-  apiKey: "ТВОЙ_API_KEY",
-  authDomain: "https://firebaseapp.com",
-  databaseURL: "https://firebaseio.com",
-  projectId: "my-messenger-54944",
-  storageBucket: "https://appspot.com",
-  messagingSenderId: "ТВОЙ_SENDER_ID",
-  appId: "ТВОЙ_APP_ID"
+  apiKey: "ВСТАВЬ_СВОЙ_API_KEY",
+  authDomain: "ВСТАВЬ_СВОЙ_AUTH_DOMAIN",
+  databaseURL: "ВСТАВЬ_СВОЙ_DATABASE_URL",
+  projectId: "ВСТАВЬ_СВОЙ_PROJECT_ID",
+  storageBucket: "ВСТАВЬ_СВОЙ_STORAGE_BUCKET",
+  messagingSenderId: "ВСТАВЬ_СВОЙ_SENDER_ID",
+  appId: "ВСТАВЬ_СВОЙ_APP_ID"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -89,7 +89,7 @@ onChildAdded(ref(db, 'messages'), (snapshot) => {
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
 });
 
-// Подключение Service Worker для PWA
+// Подключение Service Worker
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js');
 }
