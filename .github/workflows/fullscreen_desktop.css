@@ -1,0 +1,70 @@
+/* Растягиваем интерфейс мессенджера на весь экран (100% ширины и высоты) с сохранением живого перелива */
+body {
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+.tg-layout {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* Левая панель списка чатов на десктопе — чёткая и полноразмерная */
+@media (min-width: 821px) {
+  .sidebar {
+    width: 340px !important;
+    min-width: 300px !important;
+    max-width: 380px !important;
+    height: 100vh !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(18px) !important;
+    border-right: 1px solid rgba(128, 128, 128, 0.16) !important;
+  }
+
+  body.sk-dark .sidebar {
+    background: rgba(23, 33, 43, 0.90) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  /* Убираем лишнюю кнопку "Назад" на широких экранах ПК */
+  #mob-chat-back, #mobile-back-chats {
+    display: none !important;
+  }
+}
+
+/* Правая область переписки — прозрачная, чтобы был виден живой фон с переливом */
+.chat-area {
+  flex: 1 !important;
+  height: 100vh !important;
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+body.sk-dark .chat-area {
+  background: rgba(14, 22, 33, 0.45) !important;
+}
+
+.chat-header {
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(16px) !important;
+}
+
+body.sk-dark .chat-header {
+  background: rgba(23, 33, 43, 0.90) !important;
+}
+
+.input-bar {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(16px) !important;
+}
+
+body.sk-dark .input-bar {
+  background: rgba(23, 33, 43, 0.92) !important;
+}

@@ -37,10 +37,14 @@ jobs:
 
             for (let y = 16; y < size - 16; y++) {
               for (let x = 16; x < size - 16; x++) {
-                const dx = Math.max(0, 110 - x, x - (size - 110));
-                const dy = Math.max(0, 110 - y, y - (size - 110));
-                if (dx * dx + dy * dy <= 94 * 94) {
-                  img.setPixelColor(0x1b2028ff, x, y);
+                const dx = Math.max(0, 115 - x, x - (size - 115));
+                const dy = Math.max(0, 115 - y, y - (size - 115));
+                if (dx * dx + dy * dy <= 99 * 99) {
+                  const t = (x + y) / (size * 2);
+                  const r = Math.round(28 + t * 185);
+                  const g = Math.round(34 + t * 45);
+                  const b = Math.round(68 + t * 75);
+                  img.setPixelColor(Jimp.rgbaToInt(r, g, b, 255), x, y);
                 }
               }
             }
@@ -58,22 +62,24 @@ jobs:
             for (let k = 0; k < 3; k++) {
               const ang = (k * Math.PI) / 3;
               const cos = Math.cos(ang), sin = Math.sin(ang);
-              for (let t = 0; t < Math.PI * 2; t += 0.005) {
-                const ex = 180 * Math.cos(t);
-                const ey = 68 * Math.sin(t);
-                const rx = 256 + ex * cos - ey * sin;
-                const ry = 256 + ex * sin + ey * cos;
-                drawDot(rx, ry, 7, 0xffffffff);
+              for (let t = 0; t < Math.PI * 2; t += 0.004) {
+                const ex = 176 * Math.cos(t), ey = 66 * Math.sin(t);
+                drawDot(256 + ex * cos - ey * sin, 256 + ex * sin + ey * cos, 9, 0xffffffff);
               }
             }
 
-            drawDot(256, 256, 26, 0xffffffff);
-            drawDot(256, 76, 19, 0x82d2ffff);
-            drawDot(100, 346, 19, 0x82d2ffff);
-            drawDot(412, 346, 19, 0x82d2ffff);
+            drawDot(256, 256, 28, 0xffffffff);
+            drawDot(256, 80, 21, 0x7dd3fcff);
+            drawDot(104, 344, 21, 0xf9a8d4ff);
+            drawDot(408, 344, 21, 0x7dd3fcff);
 
+            await img.clone().resize(256, 256).writeAsync('icon-256.png');
+            await img.clone().resize(128, 128).writeAsync('icon-128.png');
+            await img.clone().resize(64, 64).writeAsync('icon-64.png');
+            await img.clone().resize(32, 32).writeAsync('icon-32.png');
             await img.writeAsync('icon-hd.png');
-            const buf = await pngToIco('icon-hd.png');
+
+            const buf = await pngToIco(['icon-256.png', 'icon-128.png', 'icon-64.png', 'icon-32.png']);
             fs.writeFileSync('icon.ico', buf);
           }
           makeIcon();
@@ -133,8 +139,8 @@ jobs:
               "windows": [
                 {
                   "title": "Sakura Chat",
-                  "width": 1150,
-                  "height": 760
+                  "width": 1280,
+                  "height": 800
                 }
               ]
             },
