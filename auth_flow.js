@@ -40,7 +40,7 @@ function formatPhoneE164(code, raw) {
   return code + digits;
 }
 
-let channel = 'phone';
+let channel = 'email';
 let confirmationResult = null;
 let signedInUser = null;
 

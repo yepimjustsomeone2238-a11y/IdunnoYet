@@ -19,13 +19,18 @@
     </div>
 
     <!-- Шаг 1: Выбор способа и ввод контакта -->
+    <!-- Шаг 1: Выбор способа и ввод контакта -->
     <div id="step-contact" class="col-gap">
       <div class="tabs">
-        <button id="mode-phone" class="tab active">📱 Телефон</button>
-        <button id="mode-email" class="tab">📧 Почта</button>
+        <button id="mode-email" class="tab active">📧 Почта (бесплатно)</button>
+        <button id="mode-phone" class="tab">📱 Телефон</button>
       </div>
 
-      <div id="phone-block" class="row-gap">
+      <div id="email-block" class="col-gap">
+        <input type="email" id="auth-email" placeholder="name@example.com">
+      </div>
+
+      <div id="phone-block" class="row-gap" style="display:none;">
         <select id="country-code" style="width:115px;">
           <option value="+380">🇺🇦 +380</option>
           <option value="+48">🇵🇱 +48</option>
@@ -36,13 +41,10 @@
         <input type="tel" id="auth-phone" placeholder="98 123 45 67" style="flex:1;">
       </div>
 
-      <div id="email-block" class="col-gap" style="display:none;">
-        <input type="email" id="auth-email" placeholder="name@example.com">
-      </div>
-
       <div id="recaptcha-container"></div>
       <button id="send-code-btn" class="btn-primary">Далее ➔</button>
     </div>
+
 
     <!-- Шаг 2: Ввод SMS-кода -->
     <div id="step-code" class="col-gap" style="display:none;">
