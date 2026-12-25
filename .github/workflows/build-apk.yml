@@ -1,0 +1,87 @@
+name: Build Sakura Chat Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Capacitor Android Wrapper
+        run: |
+          mkdir android-app
+          cd android-app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          echo "<h1>Loading Sakura Chat...</h1>" > www/index.html
+
+          U_NAME="yepimjustsomeone2238-a11y"
+          REPO_NAME="IdunnoYet"
+          SITE_URL="https://${U_NAME}.github.io/${REPO_NAME}/"
+
+          cat <<EOF > capacitor.config.json
+          {
+            "appId": "com.sakurachat.mobile",
+            "appName": "Sakura Chat",
+            "webDir": "www",
+            "server": {
+              "url": "$SITE_URL",
+              "cleartext": true
+            }
+          }
+          EOF
+
+          npx cap add android
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/><uses-permission android:name="android.permission.RECORD_AUDIO" \/><uses-permission android:name="android.permission.CAMERA" \/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' $MANIFEST
+
+      - name: Copy HD App Icon to Android
+        run: |
+          if [ -f icon.jpg ]; then
+            npm install --no-save jimp@0.22.12
+            node -e "const Jimp = require('jimp'); Jimp.read('icon.jpg').then(async img => {
+              const dirs = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
+              for (const d of dirs) {
+                await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher.png');
+                await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher_round.png');
+              }
+            });"
+          fi
+
+      - name: Build Debug APK
+        working-directory: android-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../SakuraChat.apk
+
+      - name: Upload APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Sakura Chat (Android APK)
+          files: SakuraChat.apk
