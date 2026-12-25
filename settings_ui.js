@@ -25,24 +25,30 @@ link.rel = 'stylesheet';
 link.href = 'settings_ui.css';
 document.head.appendChild(link);
 
-const ACCENTS = ['#e75480', '#2b88d8', '#34a853', '#9c27b0', '#ff7043', '#00acc1', '#f59e0b', '#ec4899', '#6366f1'];
+const ACCENTS = ['#5288c1', '#38bdf8', '#4ade80', '#e75480', '#fb923c', '#a855f7', '#f87171', '#eab308'];
+const NAME_COLORS = ['#e75480', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
 
 export function syncAppearance() {
-  const mode = localStorage.getItem('sk-theme-mode') || 'sakura';
-  const accent = localStorage.getItem('sk-accent') || '#e75480';
-  const autoNight = localStorage.getItem('sk-auto-night') === 'true';
-  let isDark = mode === 'night';
+  const mode = localStorage.getItem('sk-theme-mode') || 'night';
+  const accent = localStorage.getItem('sk-accent') || '#5288c1';
+  const autoNight = localStorage.getItem('sk-auto-night') || 'off';
+  let isDark = mode === 'night' || mode === 'sakura-night';
 
-  if (autoNight) {
+  if (autoNight === 'schedule') {
     const start = localStorage.getItem('sk-night-start') || '22:00';
     const end = localStorage.getItem('sk-night-end') || '07:00';
     const now = new Date().toTimeString().slice(0, 5);
     isDark = start > end ? (now >= start || now < end) : (now >= start && now < end);
+  } else if (autoNight === 'system') {
+    isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
   document.body.classList.toggle('sk-dark', isDark);
+  document.body.classList.toggle('large-emoji', localStorage.getItem('sk-large-emoji') !== 'false');
   document.documentElement.style.setProperty('--sk-accent', accent);
-  const scale = localStorage.getItem('sk-scale') || '100';
+
+  const defScale = localStorage.getItem('sk-def-scale') !== 'false';
+  const scale = defScale ? '100' : (localStorage.getItem('sk-scale') || '100');
   document.body.style.zoom = scale + '%';
 
   const customBg = localStorage.getItem('sk-custom-wp');
@@ -58,7 +64,6 @@ authMod.onAuthStateChanged(auth, async (user) => {
 
   const modal = document.getElementById('settings-modal');
   if (!modal) return;
-
   modal.innerHTML = '<div class="sk-settings-box" id="sk-settings-box"></div>';
   const box = document.getElementById('sk-settings-box');
   let myData = {};
@@ -69,281 +74,294 @@ authMod.onAuthStateChanged(auth, async (user) => {
     modal.style.display = 'flex';
   };
 
-  function header(title, hasBack = false) {
-    return `<div class="sk-top-bar"><button class="icon-btn" id="sk-back-btn">${hasBack ? '←' : '✕'}</button><span style="flex:1;">${title}</span></div>`;
+  function topBar(title, hasBack = false) {
+    return `<div class="sk-top-bar">
+      <button class="icon-btn" id="sk-back">${hasBack ? '←' : ''}</button>
+      <span style="flex:1;">${title}</span>
+      <button class="icon-btn" id="sk-search-set" title="Поиск">🔍</button>
+      <button class="icon-btn" id="sk-close-set" title="Закрыть">✕</button>
+    </div>`;
   }
 
-  function bindBack(backFn) {
-    document.getElementById('sk-back-btn').onclick = backFn || (() => { modal.style.display = 'none'; });
+  function bindTop(backFn) {
+    const b = document.getElementById('sk-back');
+    if (b) b.onclick = backFn || (() => { modal.style.display = 'none'; });
+    document.getElementById('sk-close-set').onclick = () => { modal.style.display = 'none'; };
+    document.getElementById('sk-search-set').onclick = () => {
+      const q = prompt('Поиск по настройкам (например: тема, почта, фон, пароль):');
+      if (!q) return;
+      const l = q.toLowerCase();
+      if (l.includes('тем') || l.includes('фон') || l.includes('шрифт')) renderChatSettings();
+      else if (l.includes('почт') || l.includes('парол') || l.includes('приват')) renderPrivacySettings();
+      else renderAccountSettings();
+    };
   }
-
-  function renderMainMenu() {
-    const scale = localStorage.getItem('sk-scale') || '100';
+function renderMainMenu() {
+    const defScale = localStorage.getItem('sk-def-scale') !== 'false';
+    const scale = defScale ? '100' : (localStorage.getItem('sk-scale') || '100');
     const lang = localStorage.getItem('sk-lang') || 'Русский';
-    const avaHtml = myData.avatar ? `<img src="${myData.avatar}">` : (myData.name || 'U')[0].toUpperCase();
+    const ava = myData.avatar ? `<img src="${myData.avatar}">` : (myData.name || 'U')[0].toUpperCase();
+    const shortId = user.uid.slice(0, 10);
 
     box.innerHTML = [
-      header('Настройки', false),
+      topBar('Настройки', false),
       '<div class="sk-scroll">',
-      `<div class="sk-profile-head"><div class="avatar large-avatar">${avaHtml}</div><div><div style="font-weight:700;font-size:16px;">${myData.name || 'Пользователь'} ${myData.isPremium ? '⭐' : ''}</div><div class="small-info">${myData.username ? '@' + myData.username : ''} ${myData.phone || ''}</div></div></div>`,
-      '<div class="sk-row" id="go-plus"><div class="sk-row-left"><span>🌸</span><span>Sakura Plus (Эксклюзив)</span></div><span>›</span></div>',
-      '<div class="sk-divider"></div>',
-      '<div class="sk-row" id="go-account"><div class="sk-row-left"><span>👤</span><span>Мой аккаунт</span></div><span>›</span></div>',
-      '<div class="sk-row" id="go-notif"><div class="sk-row-left"><span>🔔</span><span>Уведомления и звуки</span></div><span>›</span></div>',
-      '<div class="sk-row" id="go-privacy"><div class="sk-row-left"><span>🔒</span><span>Конфиденциальность и безопасность</span></div><span>›</span></div>',
-      '<div class="sk-row" id="go-chats"><div class="sk-row-left"><span>💬</span><span>Настройки чатов и темы</span></div><span>›</span></div>',
-      `<div class="sk-row" id="go-lang"><div class="sk-row-left"><span>🌐</span><span>Язык</span></div><span class="sk-row-val">${lang}</span></div>`,
-      `<div class="sk-pad"><div style="display:flex;justify-content:space-between;font-size:13px;"><span>👁️ Масштаб интерфейса</span><b>${scale}%</b></div><input type="range" id="sk-scale-range" min="80" max="125" step="5" value="${scale}"></div>`,
-      '<div class="sk-divider"></div>',
-      `<div class="sk-row" id="go-prem"><div class="sk-row-left"><span>⭐</span><span>Sakura Premium</span></div><span class="sk-row-val">${myData.isPremium ? 'Активен' : '0$'}</span></div>`,
-      '<div class="sk-row" id="go-faq"><div class="sk-row-left"><span>❓</span><span>Вопросы и поддержка Sakura</span></div><span>›</span></div>',
-      '<div class="sk-row" id="sk-exit" style="color:#e53935;"><div class="sk-row-left"><span>🚪</span><span>Выйти из аккаунта</span></div></div>',
+      '<div class="sk-profile-head"><div class="sk-profile-left">',
+      `<div class="avatar large-avatar">${ava}</div>`,
+      `<div><div style="font-weight:700;font-size:16px;">${myData.name || 'Пользователь'} ${myData.isPremium ? '⭐' : ''}</div>`,
+      `<div class="small-info">${myData.phone || shortId}</div>`,
+      `<div class="small-info" style="color:var(--sk-accent);">${myData.username ? '@' + myData.username : 'Задайте @username'}</div></div>`,
+      '</div><button class="sk-qr-btn" id="sk-qr-show" title="Мой профиль">⊞</button></div>',
+      '<div class="sk-sep"></div>',
+      '<div class="sk-row" id="m-plus"><div class="sk-row-l"><span class="sk-ico">🌸</span><span>Настройки Sakura Plus</span></div></div>',
+      '<div class="sk-sep"></div>',
+      '<div class="sk-row" id="m-acc"><div class="sk-row-l"><span class="sk-ico">👤</span><span>Мой аккаунт</span></div></div>',
+      '<div class="sk-row" id="m-notif"><div class="sk-row-l"><span class="sk-ico">🔔</span><span>Уведомления и звуки</span></div></div>',
+      '<div class="sk-row" id="m-priv"><div class="sk-row-l"><span class="sk-ico">🔒</span><span>Конфиденциальность и безопасность</span></div></div>',
+      '<div class="sk-row" id="m-chats"><div class="sk-row-l"><span class="sk-ico">💬</span><span>Настройки чатов</span></div></div>',
+      '<div class="sk-row" id="m-folders"><div class="sk-row-l"><span class="sk-ico">📁</span><span>Папки с чатами</span></div></div>',
+      '<div class="sk-row" id="m-adv"><div class="sk-row-l"><span class="sk-ico">⚙️</span><span>Продвинутые настройки</span></div></div>',
+      `<div class="sk-row" id="m-lang"><div class="sk-row-l"><span class="sk-ico">🌐</span><span>Язык</span></div><span class="sk-val">${lang}</span></div>`,
+      '<div class="sk-sep"></div>',
+      `<div class="sk-row"><div class="sk-row-l"><span class="sk-ico">👁️</span><span>Стандартный масштаб интерфейса</span></div><input type="checkbox" class="sk-chk" id="m-def-sc" ${defScale ? 'checked' : ''}></div>`,
+      `<div class="sk-pad" style="opacity:${defScale ? '0.5' : '1'};"><div style="display:flex;align-items:center;gap:12px;"><input type="range" id="m-sc-rng" min="80" max="125" step="5" value="${scale}" ${defScale ? 'disabled' : ''} style="flex:1;"><b style="font-size:13px;">${scale}%</b></div></div>`,
+      '<div class="sk-sep"></div>',
+      `<div class="sk-row" id="m-prem"><div class="sk-row-l"><span class="sk-ico">⭐</span><span>Sakura Premium</span></div><span class="sk-val">${myData.isPremium ? 'Активен' : '0$'}</span></div>`,
+      '<div class="sk-row" id="m-stars"><div class="sk-row-l"><span class="sk-ico">🌟</span><span>Мои Звёзды Сакуры</span></div><span class="sk-val">0</span></div>',
+      '<div class="sk-sep"></div>',
+      '<div class="sk-row" id="m-faq"><div class="sk-row-l"><span class="sk-ico">❓</span><span>Вопросы о Sakura Chat</span></div></div>',
+      '<div class="sk-row" id="m-exit" style="color:#ef4444;"><div class="sk-row-l"><span class="sk-ico">🚪</span><span>Выйти из аккаунта</span></div></div>',
       '</div>'
     ].join('');
-    bindBack(null);
-    document.getElementById('sk-scale-range').oninput = (e) => {
-      localStorage.setItem('sk-scale', e.target.value);
-      syncAppearance();
-    };
-    document.getElementById('go-chats').onclick = renderChatSettings;
-    document.getElementById('go-privacy').onclick = renderPrivacySettings;
-    document.getElementById('go-account').onclick = renderAccountSettings;
-    document.getElementById('go-plus').onclick = renderPlusSettings;
-    document.getElementById('go-prem').onclick = renderPlusSettings;
-    document.getElementById('go-notif').onclick = () => alert('🔔 Звуковые уведомления и push-оповещения активны.');
-    document.getElementById('go-lang').onclick = () => {
+    bindTop(null);
+
+    document.getElementById('sk-qr-show').onclick = () => alert(`Ваш профиль Sakura Chat:\nИмя: ${myData.name}\nЮзернейм: @${myData.username || 'не задан'}\nID: ${user.uid}`);
+    document.getElementById('m-plus').onclick = renderPlusSettings;
+    document.getElementById('m-prem').onclick = renderPlusSettings;
+    document.getElementById('m-acc').onclick = renderAccountSettings;
+    document.getElementById('m-priv').onclick = renderPrivacySettings;
+    document.getElementById('m-chats').onclick = renderChatSettings;
+    document.getElementById('m-notif').onclick = () => alert('🔔 Звук сообщений и уведомления включены.');
+    document.getElementById('m-folders').onclick = () => alert('📁 Вкладки «Все», «Личные», «Группы» и «Каналы» доступны в верхней панели списка чатов.');
+    document.getElementById('m-adv').onclick = () => alert('⚡ Версия Sakura Chat 2.0 • Облачная синхронизация активна.');
+    document.getElementById('m-stars').onclick = () => alert('🌟 Баланс: 0 Звёзд Сакуры. Подписка Sakura Premium сейчас доступна за 0$!');
+    document.getElementById('m-lang').onclick = () => {
       const next = lang === 'Русский' ? 'Українська' : (lang === 'Українська' ? 'English' : 'Русский');
       localStorage.setItem('sk-lang', next);
       renderMainMenu();
     };
-    document.getElementById('go-faq').onclick = () => {
-      modal.style.display = 'none';
-      document.querySelector('[data-chat="sakura_ai"]')?.click();
-    };
-    document.getElementById('sk-exit').onclick = () => authMod.signOut(auth);
-  }
-
-  function renderChatSettings() {
-    const curMode = localStorage.getItem('sk-theme-mode') || 'sakura';
-    const curAccent = localStorage.getItem('sk-accent') || '#e75480';
-    const autoNight = localStorage.getItem('sk-auto-night') === 'true';
-    const nStart = localStorage.getItem('sk-night-start') || '22:00';
-    const nEnd = localStorage.getItem('sk-night-end') || '07:00';
-    const dotsHtml = ACCENTS.map(c => `<div class="a-dot ${c === curAccent ? 'active' : ''}" data-c="${c}" style="background:${c};"></div>`).join('');
+    document.getElementById('m-def-sc').onchange = (e) => { localStorage.setItem('sk-def-scale', e.target.checked); syncAppearance(); renderMainMenu(); };
+    document.getElementById('m-sc-rng').oninput = (e) => { localStorage.setItem('sk-scale', e.target.value); syncAppearance(); };
+    document.getElementById('m-faq').onclick = () => { modal.style.display = 'none'; document.querySelector('[data-chat="sakura_ai"]')?.click(); };
+    document.getElementById('m-exit').onclick = () => authMod.signOut(auth);
+  }  function renderChatSettings() {
+    const mode = localStorage.getItem('sk-theme-mode') || 'night';
+    const accent = localStorage.getItem('sk-accent') || '#5288c1';
+    const nameCol = myData.nameColor || '#e75480';
+    const autoNight = localStorage.getItem('sk-auto-night') || 'off';
+    const autoLabels = { off: 'Выкл', schedule: 'По расписанию', system: 'Системный' };
+    const curWp = WALLPAPERS.find(w => w.id === (localStorage.getItem('chat-wp') || 'sakura-live')) || WALLPAPERS[0];
+    const customBg = localStorage.getItem('sk-custom-wp');
+    const thumbStyle = customBg ? `background-image:url(${customBg})` : `background:${curWp.bg}`;
+    const dotsHtml = ACCENTS.map(c => `<div class="c-dot ${c === accent ? 'active' : ''}" data-c="${c}" style="background:${c};"></div>`).join('');
 
     box.innerHTML = [
-      header('Настройки чатов', true),
+      topBar('Настройки чатов', true),
       '<div class="sk-scroll">',
-      '<div class="sk-section-label">Темы оформления</div>',
-      '<div class="theme-cards-row">',
-      `<div class="t-card ${curMode === 'classic' ? 'active' : ''}" data-m="classic" style="background:#d4e8c4;color:#222;"><div class="t-bubble-demo" style="background:#fff;"></div>Классика</div>`,
-      `<div class="t-card ${curMode === 'day' ? 'active' : ''}" data-m="day" style="background:#e3f2fd;color:#222;"><div class="t-bubble-demo" style="background:#2b88d8;"></div>День</div>`,
-      `<div class="t-card ${curMode === 'sakura' ? 'active' : ''}" data-m="sakura" style="background:#ffdde1;color:#222;"><div class="t-bubble-demo" style="background:#e75480;"></div>Сакура</div>`,
-      `<div class="t-card ${curMode === 'night' ? 'active' : ''}" data-m="night" style="background:#17212b;color:#fff;"><div class="t-bubble-demo" style="background:#2b5278;"></div>Ночь</div>`,
+      '<div class="sk-sec-title">Темы</div>',
+      '<div class="t-grid">',
+      `<div class="t-item ${mode === 'classic' ? 'active' : ''}" data-m="classic"><div class="t-box" style="background:linear-gradient(135deg,#b8df9e,#8ec47e);"><div class="t-bub-in"></div><div class="t-bub-out" style="background:#effdde;"></div><div class="t-radio"></div></div><span>Классика</span></div>`,
+      `<div class="t-item ${mode === 'day' ? 'active' : ''}" data-m="day"><div class="t-box" style="background:linear-gradient(135deg,#8ec5fc,#e0c3fc);"><div class="t-bub-in"></div><div class="t-bub-out" style="background:#5288c1;"></div><div class="t-radio"></div></div><span>День</span></div>`,
+      `<div class="t-item ${mode === 'sakura-night' ? 'active' : ''}" data-m="sakura-night"><div class="t-box" style="background:linear-gradient(135deg,#2b193d,#4a154b);"><div class="t-bub-in" style="background:#38224e;"></div><div class="t-bub-out" style="background:#e75480;"></div><div class="t-radio"></div></div><span>Сакура</span></div>`,
+      `<div class="t-item ${mode === 'night' ? 'active' : ''}" data-m="night"><div class="t-box" style="background:#17212b;"><div class="t-bub-in" style="background:#242f3d;"></div><div class="t-bub-out" style="background:#3b526b;"></div><div class="t-radio"></div></div><span>Ночь</span></div>`,
       '</div>',
-      `<div class="accent-dots">${dotsHtml}</div>`,
-      '<div class="sk-divider"></div>',
-      '<div class="sk-section-label">Параметры темы и ночной режим</div>',
-      `<div class="sk-row"><span>🌙 Авто-ночной режим по расписанию</span><input type="checkbox" class="sk-switch" id="sk-auto-n" ${autoNight ? 'checked' : ''}></div>`,
-      `<div class="sk-pad" id="sk-night-times" style="display:${autoNight ? 'flex' : 'none'};"><div class="row-gap" style="align-items:center;"><span style="font-size:13px;">С</span><input type="time" id="sk-n-start" value="${nStart}"><span style="font-size:13px;">до</span><input type="time" id="sk-n-end" value="${nEnd}"></div></div>`,
-      '<div class="sk-pad"><label>Шрифт сообщений</label><select id="sk-font-sel">',
-      '<option value="\'Segoe UI\', Roboto, sans-serif">По умолчанию (Классический)</option>',
-      '<option value="\'Comic Sans MS\', cursive">Мягкий округлый</option>',
-      '<option value="\'Georgia\', serif">Книжный с засечками</option>',
-      '<option value="\'Consolas\', monospace">Моноширинный</option>',
-      '</select></div>',
-      '<div class="sk-divider"></div>',
-      '<div class="sk-section-label">Фон чата</div>',
-      '<div class="sk-row" id="sk-open-wp-gal"><span>🖼️ Выбрать из галереи (20 фонов)</span><span>›</span></div>',
-      '<div class="sk-row" id="sk-pick-wp-file"><span>📁 Выбрать из файла (свое фото)</span><span>›</span></div>',
-      '<input type="file" id="sk-wp-file-inp" accept="image/*" style="display:none;">',
-      '<div class="sk-pad" id="sk-wp-gal-box" style="display:none;"><div class="wp-grid" id="sk-wp-grid-inner"></div></div>',
+      `<div class="dots-bar">${dotsHtml}</div>`,
+      '<div class="sk-sep"></div>',
+      '<div class="sk-sec-title">Настройки темы</div>',
+      `<div class="sk-row" id="c-name-col"><div class="sk-row-l"><span class="sk-ico">🎨</span><span>Цвет вашего имени</span></div><span class="name-pill" style="background:${nameCol}22;color:${nameCol};">${myData.name || 'Имя'}</span></div>`,
+      `<div class="sk-row" id="c-auto-night"><div class="sk-row-l"><span class="sk-ico">🌙</span><span>Авто-ночной режим</span></div><span class="sk-val">${autoLabels[autoNight]}</span></div>`,
+      `<div class="sk-pad" id="c-night-sched" style="display:${autoNight === 'schedule' ? 'flex' : 'none'};"><div class="row-gap" style="align-items:center;"><span style="font-size:13px;">С</span><input type="time" id="c-n1" value="${localStorage.getItem('sk-night-start') || '22:00'}"><span style="font-size:13px;">до</span><input type="time" id="c-n2" value="${localStorage.getItem('sk-night-end') || '07:00'}"></div></div>`,
+      '<div class="sk-row" id="c-font"><div class="sk-row-l"><span class="sk-ico">🔤</span><span>Шрифт</span></div><span class="sk-val">По умолчанию</span></div>',
+      '<div class="sk-sep"></div>',
+      '<div class="sk-sec-title">Фон чата</div>',
+      `<div class="wp-preview-row"><div class="wp-thumb" style="${thumbStyle}"></div><div class="wp-links"><button class="wp-link-btn" id="c-wp-gal">Выбрать из галереи (20 фонов)</button><button class="wp-link-btn" id="c-wp-file">Выбрать из файла</button></div></div>`,
+      '<input type="file" id="c-wp-inp" accept="image/*" style="display:none;">',
+      '<div class="sk-pad" id="c-gal-box" style="display:none;"><div class="wp-grid" id="c-gal-grid"></div></div>',
+      `<div class="sk-row"><div class="sk-row-l"><input type="checkbox" class="sk-chk" id="c-wide" ${localStorage.getItem('sk-wide') !== 'false' ? 'checked' : ''}><span>Адаптивная раскладка для широких экранов</span></div></div>`,
+      '<div class="sk-sep"></div>',
+      '<div class="sk-sec-title">Стикеры и эмодзи</div>',
+      `<div class="sk-row"><div class="sk-row-l"><input type="checkbox" class="sk-chk" id="c-emoji" ${localStorage.getItem('sk-large-emoji') !== 'false' ? 'checked' : ''}><span>Крупные эмодзи</span></div></div>`,
       '</div>'
     ].join('');
-    bindBack(renderMainMenu);
+    bindTop(renderMainMenu);
 
-    box.querySelectorAll('.t-card').forEach(el => {
+    box.querySelectorAll('.t-item').forEach(el => {
       el.onclick = () => {
-        localStorage.setItem('sk-theme-mode', el.dataset.m);
+        const m = el.dataset.m;
+        localStorage.setItem('sk-theme-mode', m);
         localStorage.removeItem('sk-custom-wp');
-        applyWallpaper(el.dataset.m === 'night' ? 'night-sakura' : (el.dataset.m === 'classic' ? 'classic-garden' : 'sakura-live'));
+        const mapWp = { classic: 'classic-garden', day: 'classic-day', 'sakura-night': 'night-sakura', night: 'classic-night' };
+        applyWallpaper(mapWp[m] || 'sakura-live');
         syncAppearance();
         renderChatSettings();
       };
     });
 
-    box.querySelectorAll('.a-dot').forEach(el => {
-      el.onclick = () => {
-        localStorage.setItem('sk-accent', el.dataset.c);
-        syncAppearance();
-        renderChatSettings();
-      };
+    box.querySelectorAll('.c-dot').forEach(el => {
+      el.onclick = () => { localStorage.setItem('sk-accent', el.dataset.c); syncAppearance(); renderChatSettings(); };
     });
 
-    const autoChk = document.getElementById('sk-auto-n');
-    autoChk.onchange = () => {
-      localStorage.setItem('sk-auto-night', autoChk.checked);
-      document.getElementById('sk-night-times').style.display = autoChk.checked ? 'flex' : 'none';
-      syncAppearance();
+    document.getElementById('c-name-col').onclick = async () => {
+      const idx = (NAME_COLORS.indexOf(nameCol) + 1) % NAME_COLORS.length;
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { nameColor: NAME_COLORS[idx] });
+      renderChatSettings();
     };
-    document.getElementById('sk-n-start').onchange = (e) => { localStorage.setItem('sk-night-start', e.target.value); syncAppearance(); };
-    document.getElementById('sk-n-end').onchange = (e) => { localStorage.setItem('sk-night-end', e.target.value); syncAppearance(); };
 
-    const fSel = document.getElementById('sk-font-sel');
-    fSel.value = localStorage.getItem('chat-font-family') || "'Segoe UI', Roboto, sans-serif";
-    fSel.onchange = () => { localStorage.setItem('chat-font-family', fSel.value); document.body.style.fontFamily = fSel.value; };
+    document.getElementById('c-auto-night').onclick = () => {
+      const order = ['off', 'schedule', 'system'];
+      const next = order[(order.indexOf(autoNight) + 1) % order.length];
+      localStorage.setItem('sk-auto-night', next);
+      syncAppearance();
+      renderChatSettings();
+    };
 
-    document.getElementById('sk-open-wp-gal').onclick = () => {
-      const gBox = document.getElementById('sk-wp-gal-box');
+    document.getElementById('c-n1').onchange = (e) => { localStorage.setItem('sk-night-start', e.target.value); syncAppearance(); };
+    document.getElementById('c-n2').onchange = (e) => { localStorage.setItem('sk-night-end', e.target.value); syncAppearance(); };
+
+    document.getElementById('c-font').onclick = () => {
+      const fonts = ["'Segoe UI', Roboto, sans-serif", "'Comic Sans MS', cursive", "'Georgia', serif", "'Consolas', monospace"];
+      const cur = localStorage.getItem('chat-font-family') || fonts[0];
+      const next = fonts[(fonts.indexOf(cur) + 1) % fonts.length];
+      localStorage.setItem('chat-font-family', next);
+      document.body.style.fontFamily = next;
+      alert('Шрифт переключён!');
+    };
+
+    document.getElementById('c-wp-gal').onclick = () => {
+      const gBox = document.getElementById('c-gal-box');
       gBox.style.display = gBox.style.display === 'none' ? 'flex' : 'none';
-      const inner = document.getElementById('sk-wp-grid-inner');
-      inner.innerHTML = '';
+      const grid = document.getElementById('c-gal-grid');
+      grid.innerHTML = '';
       WALLPAPERS.forEach(w => {
         const t = document.createElement('div');
-        t.className = 'wp-tile';
-        t.style.background = w.bg;
-        t.textContent = w.name;
-        t.onclick = () => { localStorage.removeItem('sk-custom-wp'); applyWallpaper(w.id); };
-        inner.appendChild(t);
+        t.className = 'wp-tile'; t.style.background = w.bg; t.textContent = w.name;
+        t.onclick = () => { localStorage.removeItem('sk-custom-wp'); applyWallpaper(w.id); renderChatSettings(); };
+        grid.appendChild(t);
       });
     };
 
-    const wpFile = document.getElementById('sk-wp-file-inp');
-    document.getElementById('sk-pick-wp-file').onclick = () => wpFile.click();
-    wpFile.onchange = (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
+    const wpInp = document.getElementById('c-wp-inp');
+    document.getElementById('c-wp-file').onclick = () => wpInp.click();
+    wpInp.onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = (ev) => { localStorage.setItem('sk-custom-wp', ev.target.result); syncAppearance(); };
+      r.onload = (ev) => { localStorage.setItem('sk-custom-wp', ev.target.result); syncAppearance(); renderChatSettings(); };
       r.readAsDataURL(f);
     };
+
+    document.getElementById('c-wide').onchange = (e) => {
+      localStorage.setItem('sk-wide', e.target.checked);
+      const lay = document.querySelector('.tg-layout');
+      if (lay) lay.style.maxWidth = e.target.checked ? '1100px' : '760px';
+    };
+    document.getElementById('c-emoji').onchange = (e) => { localStorage.setItem('sk-large-emoji', e.target.checked); syncAppearance(); };
   }
   function renderPrivacySettings() {
     const masked = user.email ? user.email.slice(0, 2) + '••••@' + user.email.split('@')[1] : 'Не привязана';
     box.innerHTML = [
-      header('Конфиденциальность и безопасность', true),
+      topBar('Конфиденциальность', true),
       '<div class="sk-scroll">',
-      '<div class="sk-section-label">Безопасность</div>',
-      `<div class="sk-row" id="sk-set-2fa"><span>🔐 Облачный пароль (2FA)</span><span class="sk-row-val">${myData.cloudPassword ? 'Вкл' : 'Выкл'}</span></div>`,
-      `<div class="sk-row" id="sk-set-email"><span>✉️ Почта для входа</span><span class="sk-row-val">${masked}</span></div>`,
-      `<div class="sk-row" id="sk-sessions"><span>💻 Активные сеансы</span><span class="sk-row-val">${Object.keys(myData.devices || {}).length || 1}</span></div>`,
-      '<div class="sk-divider"></div>',
-      '<div class="sk-section-label">Конфиденциальность</div>',
-      `<div class="sk-row" id="sk-priv-phone"><span>📱 Номер телефона</span><span class="sk-row-val">${myData.privPhone === 'all' ? 'Все' : 'Никто'}</span></div>`,
-      `<div class="sk-row" id="sk-priv-online"><span>🕒 Время захода и «в сети»</span><span class="sk-row-val">${myData.hideOnline ? 'Никто' : 'Все'}</span></div>`,
-      `<div class="sk-row" id="sk-priv-dm"><span>💬 Личные сообщения</span><span class="sk-row-val">${myData.privDm === 'nobody' ? 'Никто' : 'Все'}</span></div>`,
+      '<div class="sk-sec-title">Безопасность</div>',
+      `<div class="sk-row" id="p-2fa"><div class="sk-row-l"><span class="sk-ico">🔑</span><span>Облачный пароль</span></div><span class="sk-val">${myData.cloudPassword ? 'Вкл' : 'Выкл'}</span></div>`,
+      `<div class="sk-row" id="p-mail"><div class="sk-row-l"><span class="sk-ico">✉️</span><span>Почта для входа</span></div><span class="sk-val">${masked}</span></div>`,
+      `<div class="sk-row" id="p-dev"><div class="sk-row-l"><span class="sk-ico">💻</span><span>Активные сеансы</span></div><span class="sk-val">${Object.keys(myData.devices || {}).length || 1}</span></div>`,
+      '<div class="sk-sep"></div>',
+      '<div class="sk-sec-title">Конфиденциальность</div>',
+      `<div class="sk-row" id="p-ph"><span>Номер телефона</span><span class="sk-val">${myData.privPhone === 'all' ? 'Все' : 'Никто'}</span></div>`,
+      `<div class="sk-row" id="p-on"><span>Время захода и «в сети»</span><span class="sk-val">${myData.hideOnline ? 'Никто' : 'Все'}</span></div>`,
+      `<div class="sk-row" id="p-dm"><span>Личные сообщения</span><span class="sk-val">${myData.privDm === 'nobody' ? 'Никто' : 'Все'}</span></div>`,
       '</div>'
     ].join('');
-    bindBack(renderMainMenu);
+    bindTop(renderMainMenu);
 
-    document.getElementById('sk-set-2fa').onclick = async () => {
-      const p = prompt('Введите новый облачный пароль (от 4 символов):');
+    document.getElementById('p-2fa').onclick = async () => {
+      const p = prompt('Новый облачный пароль (от 4 символов):');
       if (p && p.length >= 4) { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { cloudPassword: p }); renderPrivacySettings(); }
     };
-    document.getElementById('sk-set-email').onclick = async () => {
-      const em = prompt('Введите почту для привязки к аккаунту:', user.email || '');
-      if (em && em.includes('@')) { await authMod.verifyBeforeUpdateEmail(user, em); alert('Письмо для подтверждения отправлено на ' + em); }
+    document.getElementById('p-mail').onclick = async () => {
+      const em = prompt('Укажите почту:', user.email || '');
+      if (em && em.includes('@')) { await authMod.verifyBeforeUpdateEmail(user, em); alert('Письмо отправлено на ' + em); }
     };
-    document.getElementById('sk-sessions').onclick = () => {
-      const list = Object.values(myData.devices || {}).map(d => `• ${d.name} (${d.lastActive})`).join('\n');
-      alert('Активные устройства:\n' + (list || 'Текущее устройство'));
-    };
-    document.getElementById('sk-priv-phone').onclick = async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privPhone: myData.privPhone === 'all' ? 'nobody' : 'all' });
-      renderPrivacySettings();
-    };
-    document.getElementById('sk-priv-online').onclick = async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { hideOnline: !myData.hideOnline });
-      renderPrivacySettings();
-    };
-    document.getElementById('sk-priv-dm').onclick = async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privDm: myData.privDm === 'nobody' ? 'all' : 'nobody' });
-      renderPrivacySettings();
-    };
+    document.getElementById('p-dev').onclick = () => alert(Object.values(myData.devices || {}).map(d => `• ${d.name}`).join('\n') || 'Текущее устройство');
+    document.getElementById('p-ph').onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privPhone: myData.privPhone === 'all' ? 'nobody' : 'all' }); renderPrivacySettings(); };
+    document.getElementById('p-on').onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { hideOnline: !myData.hideOnline }); renderPrivacySettings(); };
+    document.getElementById('p-dm').onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privDm: myData.privDm === 'nobody' ? 'all' : 'nobody' }); renderPrivacySettings(); };
   }
 
   function renderAccountSettings() {
     box.innerHTML = [
-      header('Мой аккаунт', true),
+      topBar('Мой аккаунт', true),
       '<div class="sk-scroll"><div class="sk-pad">',
-      '<button type="button" class="btn-secondary" id="sk-ch-ava">📷 Сменить фото профиля</button>',
-      '<input type="file" id="sk-ava-file" accept="image/*" style="display:none;">',
-      '<label>Имя</label>',
-      `<input type="text" id="sk-inp-name" value="${myData.name || ''}">`,
-      '<label>@username</label>',
-      `<input type="text" id="sk-inp-user" value="${myData.username || ''}">`,
-      '<label>О себе</label>',
-      `<input type="text" id="sk-inp-bio" value="${myData.bio || ''}">`,
-      '<label>Телефон</label>',
-      `<input type="tel" id="sk-inp-phone" value="${myData.phone || ''}">`,
-      '<button type="button" class="btn-primary" id="sk-save-acc">Сохранить профиль</button>',
+      '<button type="button" class="btn-secondary" id="a-ava">📷 Изменить фото профиля</button>',
+      '<input type="file" id="a-file" accept="image/*" style="display:none;">',
+      '<label>Имя</label>', `<input type="text" id="a-name" value="${myData.name || ''}">`,
+      '<label>@username</label>', `<input type="text" id="a-user" value="${myData.username || ''}">`,
+      '<label>О себе</label>', `<input type="text" id="a-bio" value="${myData.bio || ''}">`,
+      '<label>Телефон</label>', `<input type="tel" id="a-phone" value="${myData.phone || ''}">`,
+      '<button type="button" class="btn-primary" id="a-save">Сохранить</button>',
       '</div></div>'
     ].join('');
-    bindBack(renderMainMenu);
+    bindTop(renderMainMenu);
 
-    const fInp = document.getElementById('sk-ava-file');
-    document.getElementById('sk-ch-ava').onclick = () => fInp.click();
+    const fInp = document.getElementById('a-file');
+    document.getElementById('a-ava').onclick = () => fInp.click();
     fInp.onchange = (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
+      const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
       r.onload = (ev) => {
         const img = new Image();
         img.onload = async () => {
-          const c = document.createElement('canvas');
-          c.width = 200;
-          c.height = 200;
+          const c = document.createElement('canvas'); c.width = 200; c.height = 200;
           const m = Math.min(img.width, img.height);
           c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 200, 200);
           await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { avatar: c.toDataURL('image/jpeg', 0.85) });
-          alert('✅ Аватарка обновлена!');
+          alert('✅ Фото обновлено!');
         };
         img.src = ev.target.result;
       };
       r.readAsDataURL(f);
     };
 
-    document.getElementById('sk-save-acc').onclick = async () => {
-      const name = document.getElementById('sk-inp-name').value.trim();
-      const username = document.getElementById('sk-inp-user').value.trim().replace(/^@+/, '').toLowerCase();
-      const bio = document.getElementById('sk-inp-bio').value.trim();
-      const phone = document.getElementById('sk-inp-phone').value.trim();
+    document.getElementById('a-save').onclick = async () => {
+      const name = document.getElementById('a-name').value.trim();
+      const username = document.getElementById('a-user').value.trim().replace(/^@+/, '').toLowerCase();
       if (!name) return alert('Укажите имя');
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { name, username, bio, phone });
-      alert('✅ Профиль сохранён!');
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { name, username, bio: document.getElementById('a-bio').value.trim(), phone: document.getElementById('a-phone').value.trim() });
+      alert('✅ Сохранено!');
       renderMainMenu();
     };
   }
 
   function renderPlusSettings() {
-    const ghostChk = localStorage.getItem('prem-ghost') === 'true' ? 'checked' : '';
-    const secChk = localStorage.getItem('prem-seconds') === 'true' ? 'checked' : '';
-    const compChk = localStorage.getItem('prem-compact') === 'true' ? 'checked' : '';
+    const gChk = localStorage.getItem('prem-ghost') === 'true' ? 'checked' : '';
+    const sChk = localStorage.getItem('prem-seconds') === 'true' ? 'checked' : '';
+    const cChk = localStorage.getItem('prem-compact') === 'true' ? 'checked' : '';
 
     box.innerHTML = [
-      header('Sakura Plus & Premium', true),
+      topBar('Sakura Plus & Premium', true),
       '<div class="sk-scroll"><div class="sk-pad">',
-      '<div class="premium-card">',
-      '<h4>⭐ Sakura Premium — $0.00</h4>',
-      '<p>Звёздочка возле имени, режим призрака, секунды во времени сообщений и компактные чаты.</p>',
-      `<button type="button" class="btn-premium" id="sk-act-prem">${myData.isPremium ? '✅ Подписка активна' : 'Подключить бесплатно (0$)'}</button>`,
-      '</div></div>',
-      `<div class="sk-row"><span>👻 Режим призрака</span><input type="checkbox" class="sk-switch" id="sk-p-ghost" ${ghostChk}></div>`,
-      `<div class="sk-row"><span>⏱️ Секунды во времени</span><input type="checkbox" class="sk-switch" id="sk-p-sec" ${secChk}></div>`,
-      `<div class="sk-row"><span>📑 Компактные чаты</span><input type="checkbox" class="sk-switch" id="sk-p-comp" ${compChk}></div>`,
-      '</div>'
+      '<div class="premium-card"><h4>⭐ Sakura Premium — $0.00</h4><p>Звёздочка возле имени, режим призрака, секунды во времени и компактные чаты.</p>',
+      `<button type="button" class="btn-premium" id="pl-buy">${myData.isPremium ? '✅ Активен' : 'Активировать за 0$'}</button></div>`,
+      `<div class="sk-row"><span>👻 Режим призрака</span><input type="checkbox" class="sk-chk" id="pl-gh" ${gChk}></div>`,
+      `<div class="sk-row"><span>⏱️ Секунды во времени</span><input type="checkbox" class="sk-chk" id="pl-sc" ${sChk}></div>`,
+      `<div class="sk-row"><span>📑 Компактный список чатов</span><input type="checkbox" class="sk-chk" id="pl-cm" ${cChk}></div>`,
+      '</div></div>'
     ].join('');
-    bindBack(renderMainMenu);
+    bindTop(renderMainMenu);
 
-    document.getElementById('sk-act-prem').onclick = async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { isPremium: true });
-      renderPlusSettings();
-    };
-    document.getElementById('sk-p-ghost').onchange = (e) => localStorage.setItem('prem-ghost', e.target.checked);
-    document.getElementById('sk-p-sec').onchange = (e) => localStorage.setItem('prem-seconds', e.target.checked);
-    document.getElementById('sk-p-comp').onchange = (e) => {
-      localStorage.setItem('prem-compact', e.target.checked);
-      document.body.classList.toggle('compact-chats', e.target.checked);
-    };
+    document.getElementById('pl-buy').onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { isPremium: true }); renderPlusSettings(); };
+    document.getElementById('pl-gh').onchange = (e) => localStorage.setItem('prem-ghost', e.target.checked);
+    document.getElementById('pl-sc').onchange = (e) => localStorage.setItem('prem-seconds', e.target.checked);
+    document.getElementById('pl-cm').onchange = (e) => { localStorage.setItem('prem-compact', e.target.checked); document.body.classList.toggle('compact-chats', e.target.checked); };
   }
 });
