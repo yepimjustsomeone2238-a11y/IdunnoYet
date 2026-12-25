@@ -1,27 +1,45 @@
-/* Убираем старое окно и выпирающие полосы на узких экранах */
+/* Убираем кнопку выбора фона из шапки чата — она теперь только в настройках */
+#quick-wp-select { display: none !important; }
+
+/* Убираем старое окно и выпирающие полосы */
 .tg-settings-window { display: none !important; }
 @media (max-width: 700px) {
   .sidebar { width: 82px !important; }
   .chat-info, .sidebar-header input, .folder-tabs { display: none !important; }
 }
 
-/* Полноэкранная подложка и центрированная шторка настроек как на 2-м скриншоте */
+/* Центрирование окна настроек строго посередине экрана */
 #settings-modal {
-  position: fixed !important; inset: 0 !important;
-  background: rgba(0, 0, 0, 0.55) !important; backdrop-filter: blur(6px);
-  display: none; justify-content: center; align-items: center; z-index: 9999 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(0, 0, 0, 0.58) !important;
+  backdrop-filter: blur(6px);
+  display: none;
+  justify-content: center !important;
+  align-items: center !important;
+  z-index: 99999 !important;
 }
 
 .sm-panel {
-  width: 94%; max-width: 410px; height: 88vh; max-height: 790px;
-  background: #ffffff; color: #1c1e21;
-  border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
-  display: flex; flex-direction: column; overflow: hidden;
+  margin: auto !important;
+  width: 94%;
+  max-width: 420px;
+  height: 86vh;
+  max-height: 780px;
+  background: #ffffff;
+  color: #1c1e21;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   animation: smPop 0.18s ease-out;
 }
 @keyframes smPop { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-/* Тёмная тема (чёткий читаемый текст без выпирающих элементов) */
+/* Тёмная тема */
 body.sk-dark .sm-panel { background: #17212b; color: #f5f5f5; }
 body.sk-dark .sm-sep { background: #0e1621; }
 body.sk-dark .sm-row:hover { background: #202b36; }
