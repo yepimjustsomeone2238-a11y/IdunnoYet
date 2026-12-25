@@ -244,3 +244,17 @@ authMod.onAuthStateChanged(auth, (user) => {
     }
   };
 });
+// Мобильное переключение между списком чатов и перепиской
+const chatHdr = document.querySelector('.chat-header');
+if (chatHdr && !document.getElementById('mobile-back-chats')) {
+  const backBtn = document.createElement('button');
+  backBtn.id = 'mobile-back-chats';
+  backBtn.className = 'icon-btn';
+  backBtn.textContent = '←';
+  backBtn.onclick = () => document.body.classList.remove('mobile-chat-open');
+  chatHdr.prepend(backBtn);
+
+  document.getElementById('chat-list')?.addEventListener('click', (e) => {
+    if (e.target.closest('.chat-item')) document.body.classList.add('mobile-chat-open');
+  });
+}

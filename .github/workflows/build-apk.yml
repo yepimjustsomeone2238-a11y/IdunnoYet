@@ -58,6 +58,7 @@ jobs:
 
       - name: Copy HD App Icon to Android
         run: |
+          rm -rf android-app/android/app/src/main/res/mipmap-anydpi-v26
           if [ -f icon.jpg ]; then
             npm install --no-save jimp@0.22.12
             node -e "const Jimp = require('jimp'); Jimp.read('icon.jpg').then(async img => {
@@ -68,6 +69,7 @@ jobs:
               }
             });"
           fi
+
 
       - name: Build Debug APK
         working-directory: android-app/android

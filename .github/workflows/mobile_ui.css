@@ -1,0 +1,30 @@
+/* Удобная мобильная навигация для экрана телефона */
+@media (max-width: 768px) {
+  .tg-layout {
+    width: 100vw !important;
+    height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }
+  .sidebar {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .chat-area {
+    display: none !important;
+    width: 100% !important;
+  }
+  body.mobile-chat-open .sidebar {
+    display: none !important;
+  }
+  body.mobile-chat-open .chat-area {
+    display: flex !important;
+  }
+  #mobile-back-chats {
+    display: inline-flex !important;
+  }
+}
+#mobile-back-chats {
+  display: none;
+  margin-right: 6px;
+}
