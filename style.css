@@ -144,3 +144,13 @@ input, select {
   .sidebar { width: 110px; }
   .chat-info, .sidebar-header input { display: none; }
 }
+.clickable-header { cursor: pointer; padding: 4px 8px; border-radius: 10px; transition: background 0.15s; }
+.clickable-header:hover { background: rgba(0,0,0,0.05); }
+.sender-link { cursor: pointer; text-decoration: underline dotted; }
+.center-card { text-align: center; align-items: center; }
+.big-emoji { font-size: 46px; margin-bottom: 4px; }
+.profile-banner { display: flex; align-items: center; gap: 14px; background: #fce4ec; padding: 12px; border-radius: 16px; }
+.large-avatar { width: 58px; height: 58px; font-size: 24px; }
+.bio-box { background: #f5f5f5; padding: 10px; border-radius: 12px; font-size: 13px; color: #333; }
+.stab-content input, .stab-content select { width: 100%; }
+#masked-email { flex: 1; background: #f0f2f5; color: #555; font-weight: 600; }

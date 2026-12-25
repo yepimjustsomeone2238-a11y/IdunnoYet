@@ -11,16 +11,16 @@
 <body class="theme-gradient">
 
 <div class="tg-layout">
-  <!-- Левая колонка: Чаты и профиль -->
+  <!-- Левая колонка: Чаты и контакты -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <button id="open-settings" class="icon-btn" title="Настройки профиля">☰</button>
-      <input type="text" id="search-users" placeholder="Поиск людей или @username...">
+      <button id="open-settings" class="icon-btn" title="Настройки">☰</button>
+      <input type="text" id="search-users" placeholder="Поиск по нику или @user...">
     </div>
 
     <div id="verify-bar" class="verify-bar" style="display:none;">
       <span>⚠️ Почта не подтверждена</span>
-      <button id="send-verify-btn">Подтвердить</button>
+      <button id="open-verify-modal">Подтвердить</button>
     </div>
 
     <div class="chat-list" id="chat-list">
@@ -28,7 +28,7 @@
         <div class="avatar">🌸</div>
         <div class="chat-info">
           <div class="chat-name">Общий чат</div>
-          <div class="chat-sub">Все участники мессенджера</div>
+          <div class="chat-sub">Все участники сервера</div>
         </div>
       </div>
     </div>
@@ -37,17 +37,15 @@
   <!-- Правая колонка: Окно переписки -->
   <main class="chat-main">
     <header class="chat-header">
-      <div>
+      <div id="chat-header-info" class="clickable-header" title="Нажмите, чтобы открыть профиль">
         <div id="current-chat-title" class="chat-title">🌸 Общий чат</div>
-        <div id="current-chat-sub" class="chat-sub">В сети</div>
+        <div id="current-chat-sub" class="chat-sub">Все участники</div>
       </div>
-      <div class="header-right">
-        <select id="theme-select">
-          <option value="theme-gradient">✨ Перелив</option>
-          <option value="theme-sakura">🌸 Сакура</option>
-          <option value="theme-dark">🌙 Ночь</option>
-        </select>
-      </div>
+      <select id="theme-select">
+        <option value="theme-gradient">✨ Перелив</option>
+        <option value="theme-sakura">🌸 Сакура</option>
+        <option value="theme-dark">🌙 Ночь</option>
+      </select>
     </header>
 
     <div id="messages" class="messages-area"></div>
@@ -58,33 +56,103 @@
     </div>
   </main>
 </div>
+<!-- Модалка подтверждения почты -->
+<div id="verify-modal" class="modal" style="display:none;">
+  <div class="modal-card center-card">
+    <div class="big-emoji">📩</div>
+    <h3>Проверьте вашу почту</h3>
+    <p id="verify-email-text" class="small-info"></p>
+    <p class="small-info">Мы отправили письмо со ссылкой. Перейдите по ней (проверьте папку <b>Спам</b>), а затем нажмите кнопку ниже:</p>
+    <button id="check-verify-btn" class="btn-primary">✅ Я подтвердил почту — проверить</button>
+    <button id="resend-verify-btn" class="btn-secondary">Отправить письмо повторно</button>
+    <button id="close-verify-modal" class="btn-link">Позже</button>
+    <p id="verify-status" class="status-text"></p>
+  </div>
+</div>
 
-<!-- Модальное окно настроек (как в Telegram) -->
+<!-- Карточка просмотра чужого профиля (по клику на юзера) -->
+<div id="user-modal" class="modal" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3>Профиль пользователя</h3>
+      <button id="close-user-modal" class="icon-btn">✕</button>
+    </div>
+    <div class="profile-banner">
+      <div id="view-avatar" class="avatar large-avatar">U</div>
+      <div>
+        <h3 id="view-name">Имя</h3>
+        <p id="view-username" class="small-info">@username</p>
+      </div>
+    </div>
+    <p id="view-role" class="badge">Участник</p>
+    <label>О себе</label>
+    <p id="view-bio" class="bio-box">Пользователь пока ничего не написал о себе.</p>
+    <div id="view-phone-block">
+      <label>Телефон</label>
+      <p id="view-phone" class="small-info"></p>
+    </div>
+    <button id="write-user-btn" class="btn-primary">💬 Написать личное сообщение</button>
+  </div>
+</div>
+
+<!-- Настройки аккаунта (в стиле Telegram / Discord) -->
 <div id="settings-modal" class="modal" style="display:none;">
   <div class="modal-card">
     <div class="modal-header">
-      <h3>Настройки аккаунта</h3>
+      <h3>⚙️ Настройки</h3>
       <button id="close-settings" class="icon-btn">✕</button>
     </div>
-    <p id="profile-role" class="badge">Роль: Участник</p>
-    <p id="profile-email-status" class="small-info"></p>
 
-    <label>Имя / Никнейм</label>
-    <input type="text" id="set-nick">
-
-    <label>Имя пользователя (@username)</label>
-    <input type="text" id="set-username">
-
-    <label>Номер телефона</label>
-    <input type="tel" id="set-phone" placeholder="+380...">
-
-    <label>Привязать новую почту</label>
-    <div class="row-gap">
-      <input type="email" id="set-new-email" placeholder="Новая почта">
-      <button id="bind-email-btn" class="btn-secondary">Привязать</button>
+    <div class="tabs">
+      <button class="tab active" data-stab="tab-prof">Профиль</button>
+      <button class="tab" data-stab="tab-priv">Приватность</button>
+      <button class="tab" data-stab="tab-sec">Безопасность</button>
     </div>
 
-    <button id="save-profile-btn" class="btn-primary">Сохранить изменения</button>
+    <!-- Вкладка 1: Профиль -->
+    <div id="tab-prof" class="stab-content col-gap">
+      <p id="profile-role" class="badge"></p>
+      <label>Никнейм (виден всем)</label>
+      <input type="text" id="set-nick">
+      <label>Имя пользователя (@username)</label>
+      <input type="text" id="set-username">
+      <label>О себе (статус как в Discord)</label>
+      <input type="text" id="set-bio" placeholder="Например: Люблю сакуру и код 🌸">
+      <label>Номер телефона</label>
+      <input type="tel" id="set-phone" placeholder="+380...">
+    </div>
+
+    <!-- Вкладка 2: Конфиденциальность -->
+    <div id="tab-priv" class="stab-content col-gap" style="display:none;">
+      <label>Кто видит мой номер телефона</label>
+      <select id="priv-phone">
+        <option value="nobody">Никто (скрыт)</option>
+        <option value="all">Все пользователи</option>
+      </select>
+      <label>Кто может писать мне личные сообщения</label>
+      <select id="priv-dm">
+        <option value="all">Все пользователи</option>
+        <option value="nobody">Никто (закрыть ЛС)</option>
+      </select>
+    </div>
+
+    <!-- Вкладка 3: Безопасность и почта -->
+    <div id="tab-sec" class="stab-content col-gap" style="display:none;">
+      <label>Привязанная почта (скрыта)</label>
+      <div class="row-gap">
+        <input type="text" id="masked-email" readonly>
+        <button id="toggle-email-btn" class="btn-secondary" title="Показать/скрыть">👁️</button>
+      </div>
+      <p id="sec-verify-badge" class="small-info"></p>
+      <label>Привязать новую почту</label>
+      <div class="row-gap">
+        <input type="email" id="set-new-email" placeholder="Введите новый email">
+        <button id="bind-email-btn" class="btn-secondary">Сменить</button>
+      </div>
+      <button id="sec-reset-pass" class="btn-link">Отправить письмо для смены пароля</button>
+    </div>
+
+    <button id="save-profile-btn" class="btn-primary">Сохранить настройки</button>
     <button id="logout-btn" class="btn-danger">Выйти из аккаунта</button>
     <p id="settings-status" class="status-text"></p>
   </div>
