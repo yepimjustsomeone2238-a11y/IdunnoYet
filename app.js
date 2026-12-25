@@ -2,6 +2,7 @@ import { initializeApp } from "https://gstatic.com";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
 import { getDatabase, ref, push, onChildAdded } from "https://gstatic.com";
 
+
 // ВСТАВЬ СВОИ ДАННЫЕ ИЗ FIREBASE СЮДА:
 const firebaseConfig = {
   apiKey: "ТВОЙ_API_KEY",
