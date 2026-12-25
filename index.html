@@ -15,14 +15,13 @@
     <div style="text-align:center;">
       <div style="font-size:48px; margin-bottom:6px;">🌸</div>
       <h2 id="step-title">Sakura Chat</h2>
-      <p id="step-desc" class="hint-text" style="margin-top:4px;">Укажите номер телефона или почту для входа</p>
+      <p id="step-desc" class="hint-text" style="margin-top:4px;">Укажите почту или телефон для получения кода</p>
     </div>
 
-    <!-- Шаг 1: Выбор способа и ввод контакта -->
-    <!-- Шаг 1: Выбор способа и ввод контакта -->
+    <!-- Шаг 1: Ввод почты или телефона -->
     <div id="step-contact" class="col-gap">
       <div class="tabs">
-        <button id="mode-email" class="tab active">📧 Почта (бесплатно)</button>
+        <button id="mode-email" class="tab active">📧 Почта</button>
         <button id="mode-phone" class="tab">📱 Телефон</button>
       </div>
 
@@ -42,20 +41,19 @@
       </div>
 
       <div id="recaptcha-container"></div>
-      <button id="send-code-btn" class="btn-primary">Далее ➔</button>
+      <button id="send-code-btn" class="btn-primary">Получить код ➔</button>
     </div>
 
-
-    <!-- Шаг 2: Ввод SMS-кода -->
+    <!-- Шаг 2: Единое поле для ввода 6-значного кода -->
     <div id="step-code" class="col-gap" style="display:none;">
-      <input type="text" id="sms-code" maxlength="6" placeholder="Код из SMS (6 цифр)" style="text-align:center; font-size:20px; letter-spacing:4px;">
-      <button id="verify-sms-btn" class="btn-primary">Подтвердить</button>
-      <button id="back-to-contact" class="btn-link">← Изменить номер или способ входа</button>
+      <input type="text" id="verify-code-input" maxlength="6" placeholder="000000" style="text-align:center; font-size:24px; letter-spacing:6px; font-weight:800;">
+      <button id="confirm-code-btn" class="btn-primary">Войти</button>
+      <button id="back-to-contact" class="btn-link">← Изменить почту или номер</button>
     </div>
 
-    <!-- Шаг 3: Заполнение имени и @username (если новый аккаунт) -->
+    <!-- Шаг 3: Создание профиля (только для новых пользователей) -->
     <div id="step-profile" class="col-gap" style="display:none;">
-      <input type="text" id="reg-nick" placeholder="Имя *">
+      <input type="text" id="reg-nick" placeholder="Ваше имя *">
       <div class="at-input-wrap">
         <span class="at-prefix">@</span>
         <input type="text" id="reg-username" placeholder="username (необязательно)">

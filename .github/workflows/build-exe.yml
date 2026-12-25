@@ -27,7 +27,9 @@ jobs:
           cd app-build
           npm init -y
           npm pkg set name="sakura-chat" productName="Sakura Chat" version="1.0.0" main="main.js"
-          npm install --save-dev electron electron-builder
+          npm install --save-dev electron electron-builder jimp@0.22.12 png-to-ico@2.1.8
+
+          node -e "const Jimp = require('jimp'); const pngToIco = require('png-to-ico'); Jimp.read('icon.jpg').then(i => i.resize(256, 256).writeAsync('icon.png')).then(() => pngToIco('icon.png')).then(buf => require('fs').writeFileSync('icon.ico', buf));"
 
           @"
           const { app, BrowserWindow } = require('electron');
@@ -37,7 +39,7 @@ jobs:
               width: 1150,
               height: 760,
               title: 'Sakura Chat',
-              icon: 'icon.jpg',
+              icon: __dirname + '/icon.ico',
               autoHideMenuBar: true,
               webPreferences: {
                 nodeIntegration: false,
@@ -52,7 +54,7 @@ jobs:
 
       - name: Build single portable EXE
         working-directory: app-build
-        run: npx electron-builder --win portable --config.win.target=portable --config.portable.artifactName="SakuraChat.exe"
+        run: npx electron-builder --win portable --config.win.icon=icon.ico --config.win.target=portable --config.portable.artifactName="SakuraChat.exe"
 
       - name: Upload EXE to GitHub Releases
         uses: softprops/action-gh-release@v2

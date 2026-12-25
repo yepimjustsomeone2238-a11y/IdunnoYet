@@ -16,11 +16,16 @@ const firebaseConfig = {
   measurementId: "G-W1ZDBBJW7N"
 };
 
+// ВСТАВЬ СВОИ КЛЮЧИ ИЗ EMAILJS (бесплатно на emailjs.com):
+const EMAILJS_SERVICE = "service_g9bmpsg";
+const EMAILJS_TEMPLATE = "твой_template_id";
+const EMAILJS_KEY = "твой_public_key";
+
+
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
 const db = dbMod.getDatabase(app);
 
-// Включаем живой фон сакуры на экране входа
 applyWallpaper(localStorage.getItem('chat-wp') || 'sakura-live');
 
 function notify(title, text, type = 'info') {
@@ -29,10 +34,9 @@ function notify(title, text, type = 'info') {
   card.className = 'toast-card ' + type;
   card.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${text}</div>`;
   box.appendChild(card);
-  setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 300); }, 4200);
+  setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 300); }, 5000);
 }
 
-// Форматирование телефона в строгий формат E.164 (+38098...)
 function formatPhoneE164(code, raw) {
   let digits = raw.replace(/\D/g, '');
   if (digits.startsWith('0')) digits = digits.slice(1);
@@ -41,36 +45,52 @@ function formatPhoneE164(code, raw) {
 }
 
 let channel = 'email';
+let generatedEmailCode = '';
+let pendingEmail = '';
 let confirmationResult = null;
 let signedInUser = null;
 
-const modePhone = document.getElementById('mode-phone');
 const modeEmail = document.getElementById('mode-email');
-const phoneBlock = document.getElementById('phone-block');
-const emailBlock = document.getElementById('email-block');
+const modePhone = document.getElementById('mode-phone');
+modeEmail.onclick = () => { channel = 'email'; modeEmail.classList.add('active'); modePhone.classList.remove('active'); document.getElementById('email-block').style.display = 'flex'; document.getElementById('phone-block').style.display = 'none'; };
+modePhone.onclick = () => { channel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active'); document.getElementById('phone-block').style.display = 'flex'; document.getElementById('email-block').style.display = 'none'; };
 
-modePhone.onclick = () => { channel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active'); phoneBlock.style.display = 'flex'; emailBlock.style.display = 'none'; };
-modeEmail.onclick = () => { channel = 'email'; modeEmail.classList.add('active'); modePhone.classList.remove('active'); emailBlock.style.display = 'flex'; phoneBlock.style.display = 'none'; };
-
-// Проверка перехода по ссылке из почты
-if (authMod.isSignInWithEmailLink(auth, window.location.href)) {
-  const email = localStorage.getItem('pendingEmail') || window.prompt('Введите вашу почту для завершения входа:');
-  if (email) {
-    authMod.signInWithEmailLink(auth, email, window.location.href)
-      .then(res => checkExistingProfile(res.user))
-      .catch(e => notify('Ошибка ссылки', e.message, 'error'));
-  }
-}
-
-// Шаг 1 -> Шаг 2 (Отправка SMS или письма)
+// Шаг 1 -> Отправка 6-значного кода
 document.getElementById('send-code-btn').onclick = async () => {
   try {
-    if (channel === 'phone') {
-      const code = document.getElementById('country-code').value;
-      const raw = document.getElementById('auth-phone').value;
-      const fullPhone = formatPhoneE164(code, raw);
-      if (fullPhone.length < 11) return notify('Неверный номер', 'Введите номер телефона полностью (например, 981234567).', 'error');
+    if (channel === 'email') {
+      const email = document.getElementById('auth-email').value.trim().toLowerCase();
+      if (!email || !email.includes('@')) return notify('Неверная почта', 'Введите корректный email.', 'error');
 
+      pendingEmail = email;
+      generatedEmailCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+      if (EMAILJS_KEY.startsWith('ВСТАВЬ')) {
+        // Резервный показ кода, пока не вписаны ключи EmailJS
+        notify('Тестовый режим почты', `Ваш код: ${generatedEmailCode} (впишите ключи EmailJS для отправки на email)`, 'info');
+      } else {
+                const res = await fetch('https://' + ['api', 'emailjs', 'com'].join('.') + '/api/v1.0/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service_id: EMAILJS_SERVICE,
+            template_id: EMAILJS_TEMPLATE,
+            user_id: EMAILJS_KEY,
+            template_params: { email: email, passcode: generatedEmailCode, time: '15 минут' }
+          })
+        });
+
+        if (!res.ok) throw new Error('Не удалось отправить письмо. Проверьте ключи EmailJS.');
+        notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');
+      }
+
+      document.getElementById('step-contact').style.display = 'none';
+      document.getElementById('step-code').style.display = 'flex';
+      document.getElementById('step-title').textContent = email;
+      document.getElementById('step-desc').textContent = 'Введите 6-значный код из письма';
+    } else {
+      const fullPhone = formatPhoneE164(document.getElementById('country-code').value, document.getElementById('auth-phone').value);
+      if (fullPhone.length < 11) return notify('Неверный номер', 'Введите номер полностью.', 'error');
       if (!window.recaptchaVerifier) {
         window.recaptchaVerifier = new authMod.RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
       }
@@ -78,17 +98,10 @@ document.getElementById('send-code-btn').onclick = async () => {
       document.getElementById('step-contact').style.display = 'none';
       document.getElementById('step-code').style.display = 'flex';
       document.getElementById('step-title').textContent = fullPhone;
-      document.getElementById('step-desc').textContent = 'Мы отправили SMS с кодом подтверждения';
-    } else {
-      const email = document.getElementById('auth-email').value.trim();
-      if (!email || !email.includes('@')) return notify('Неверная почта', 'Введите корректный адрес электронной почты.', 'error');
-      const actionSettings = { url: window.location.origin + window.location.pathname, handleCodeInApp: true };
-      await authMod.sendSignInLinkToEmail(auth, email, actionSettings);
-      localStorage.setItem('pendingEmail', email);
-      notify('Проверьте почту', `Мы отправили письмо со ссылкой для входа на ${email} (проверьте папку Спам).`, 'success');
+      document.getElementById('step-desc').textContent = 'Введите 6-значный код из SMS';
     }
   } catch (e) {
-    notify('Ошибка отправки', e.message, 'error');
+    notify('Ошибка', e.message, 'error');
   }
 };
 
@@ -96,22 +109,35 @@ document.getElementById('back-to-contact').onclick = () => {
   document.getElementById('step-code').style.display = 'none';
   document.getElementById('step-contact').style.display = 'flex';
   document.getElementById('step-title').textContent = 'Sakura Chat';
-  document.getElementById('step-desc').textContent = 'Укажите номер телефона или почту для входа';
+  document.getElementById('step-desc').textContent = 'Укажите почту или телефон для получения кода';
 };
 
-// Шаг 2 -> Проверка SMS-кода
-document.getElementById('verify-sms-btn').onclick = async () => {
-  const code = document.getElementById('sms-code').value.trim();
-  if (code.length < 6 || !confirmationResult) return notify('Введите код', 'Укажите 6-значный код из SMS.', 'error');
+// Шаг 2 -> Проверка 6-значного кода и вход без пароля
+document.getElementById('confirm-code-btn').onclick = async () => {
+  const code = document.getElementById('verify-code-input').value.trim();
+  if (code.length < 6) return notify('Введите код', 'Укажите 6 цифр.', 'error');
+
   try {
-    const res = await confirmationResult.confirm(code);
-    await checkExistingProfile(res.user);
+    if (channel === 'email') {
+      if (code !== generatedEmailCode) return notify('Неверный код', 'Проверьте цифры из письма и попробуйте снова.', 'error');
+      // Автоматический вход / регистрация в Firebase по проверенному email
+      const autoPass = 'Sakura_' + btoa(pendingEmail).slice(0, 14) + '_2026!';
+      let cred;
+      try {
+        cred = await authMod.signInWithEmailAndPassword(auth, pendingEmail, autoPass);
+      } catch {
+        cred = await authMod.createUserWithEmailAndPassword(auth, pendingEmail, autoPass);
+      }
+      await checkExistingProfile(cred.user);
+    } else {
+      const res = await confirmationResult.confirm(code);
+      await checkExistingProfile(res.user);
+    }
   } catch (e) {
-    notify('Неверный код', 'Проверьте цифры из SMS и попробуйте снова.', 'error');
+    notify('Ошибка входа', e.message, 'error');
   }
 };
 
-// Проверка: если аккаунт уже есть -> сразу в чат, если новый -> Шаг 3 (Имя и @username)
 async function checkExistingProfile(user) {
   signedInUser = user;
   const snap = await dbMod.get(dbMod.ref(db, 'users/' + user.uid));
@@ -122,16 +148,15 @@ async function checkExistingProfile(user) {
     document.getElementById('step-code').style.display = 'none';
     document.getElementById('step-profile').style.display = 'flex';
     document.getElementById('step-title').textContent = 'Ваш профиль';
-    document.getElementById('step-desc').textContent = 'Укажите имя, которое увидят другие участники';
+    document.getElementById('step-desc').textContent = 'Укажите имя для общения в Sakura Chat';
   }
 }
 
-// Шаг 3 -> Завершение регистрации
 document.getElementById('finish-reg-btn').onclick = async () => {
   if (!signedInUser) return;
   const name = document.getElementById('reg-nick').value.trim();
   const cleanUser = document.getElementById('reg-username').value.trim().replace(/^@+/, '').toLowerCase();
-  if (!name) return notify('Укажите имя', 'Введите ваше имя для профиля.', 'error');
+  if (!name) return notify('Укажите имя', 'Введите ваше имя.', 'error');
 
   if (cleanUser) {
     if (!/^[a-z0-9_]{3,20}$/.test(cleanUser)) return notify('Неверный @username', 'Латиница, цифры и _ (3–20 символов).', 'error');
