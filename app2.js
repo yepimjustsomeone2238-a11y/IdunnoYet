@@ -1,3 +1,5 @@
+import { initDevices } from './devices.js';
+
 const base = "https://" + ["www", "gstatic", "com"].join(".") + "/firebasejs/10.12.2/";
 const { initializeApp, getApps } = await import(base + "firebase-app.js");
 const authMod = await import(base + "firebase-auth.js");
@@ -18,13 +20,11 @@ const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
 const db = dbMod.getDatabase(app);
 
-// Подключаем extra.css автоматически
 const extraLink = document.createElement('link');
 extraLink.rel = 'stylesheet';
 extraLink.href = 'extra.css';
 document.head.appendChild(extraLink);
 
-// Форматирование времени захода ("в сети" или "был(а) в сети в 16:20")
 function formatLastSeen(u) {
   if (!u || u.hideOnline) return 'был(а) недавно';
   if (u.online === true) return 'в сети 🟢';
@@ -37,7 +37,6 @@ function formatLastSeen(u) {
   return 'был(а) недавно';
 }
 
-// Сжатие фото аватарки в DataURL (180x180)
 function compressAvatar(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -45,11 +44,11 @@ function compressAvatar(file) {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        canvas.width = 180; canvas.height = 180;
+        canvas.width = 200; canvas.height = 200;
         const ctx = canvas.getContext('2d');
         const min = Math.min(img.width, img.height);
-        ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 180, 180);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 200, 200);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
       };
       img.src = e.target.result;
     };
@@ -57,11 +56,9 @@ function compressAvatar(file) {
   });
 }
 
-// Установка PWA на телефон и ПК
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
 
-// Применение выбранного семейства шрифтов
 function applyFontFamily(family) {
   localStorage.setItem('chat-font-family', family);
   document.body.style.fontFamily = family;
@@ -70,20 +67,21 @@ function applyFontFamily(family) {
 const savedFamily = localStorage.getItem('chat-font-family');
 if (savedFamily) applyFontFamily(savedFamily);
 
-authMod.onAuthStateChanged(auth, (user) => {
+authMod.onAuthStateChanged(auth, async (user) => {
   if (!user || !window.location.pathname.includes('p1.html')) return;
+
+  // Запускаем защиту мульти-устройств
+  await initDevices({ db, dbMod, auth, authMod, user });
 
   let usersMap = {};
   const userRef = dbMod.ref(db, 'users/' + user.uid);
 
-  // Обновляем статус "в сети" при отправке любого сообщения
   const sendBtn = document.getElementById('send-btn');
   const msgInput = document.getElementById('msg-input');
   const markActiveNow = () => dbMod.update(userRef, { online: true, lastAction: Date.now() });
   if (sendBtn) sendBtn.addEventListener('click', markActiveNow, true);
   if (msgInput) msgInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') markActiveNow(); }, true);
 
-  // Слушаем пользователей для отрисовки аватарок и статусов захода
   dbMod.onValue(dbMod.ref(db, 'users'), (snap) => {
     usersMap = snap.val() || {};
     document.querySelectorAll('.user-contact').forEach(item => {
@@ -92,13 +90,11 @@ authMod.onAuthStateChanged(auth, (user) => {
       const u = usersMap[peerUid];
       if (!u) return;
       const av = item.querySelector('.avatar');
-      if (av && u.avatar) av.innerHTML = `<img src="${u.avatar}" alt="ava">`;
+      if (av) av.innerHTML = u.avatar ? `<img src="${u.avatar}" alt="ava">` : (u.name || 'U')[0].toUpperCase();
       const sub = item.querySelector('.chat-sub');
       if (sub) sub.textContent = `${u.username ? '@' + u.username + ' • ' : ''}${formatLastSeen(u)}`;
     });
   });
-
-  // Расширяем карточку профиля: показ фото аватарки (и открытие на весь экран) + время захода
   const userModal = document.getElementById('user-modal');
   if (userModal) {
     const lastSeenRow = document.createElement('p');
@@ -115,6 +111,7 @@ authMod.onAuthStateChanged(auth, (user) => {
           avEl.innerHTML = `<img src="${found.avatar}" alt="ava">`;
           avEl.onclick = () => openFullPhoto(found.avatar);
         } else {
+          avEl.textContent = (found?.name || 'U')[0].toUpperCase();
           avEl.onclick = null;
         }
         lastSeenRow.textContent = 'Статус: ' + formatLastSeen(found);
@@ -131,7 +128,6 @@ authMod.onAuthStateChanged(auth, (user) => {
     document.body.appendChild(viewer);
   }
 
-  // Делаем команды вида /help, /start кликабельными синими ссылками и добавляем приветствие бота
   const messagesDiv = document.getElementById('messages');
   if (messagesDiv) {
     const msgObs = new MutationObserver(() => {
@@ -142,15 +138,11 @@ authMod.onAuthStateChanged(auth, (user) => {
         if (bodyDiv && bodyDiv.innerHTML.includes('/')) {
           bodyDiv.innerHTML = bodyDiv.innerHTML.replace(/(\/[a-zA-Z0-9_]+)/g, '<span class="bot-cmd">$1</span>');
           bodyDiv.querySelectorAll('.bot-cmd').forEach(cmd => {
-            cmd.onclick = () => {
-              msgInput.value = cmd.textContent;
-              sendBtn.click();
-            };
+            cmd.onclick = () => { msgInput.value = cmd.textContent; sendBtn.click(); };
           });
         }
       });
 
-      // Если открыт пустой чат с Sakura AI — показываем подсказку с синей командой /help
       const title = document.getElementById('current-chat-title')?.textContent || '';
       if (title.includes('Sakura AI') && messagesDiv.children.length === 0) {
         const welcome = document.createElement('div');
@@ -163,25 +155,44 @@ authMod.onAuthStateChanged(auth, (user) => {
     msgObs.observe(messagesDiv, { childList: true });
   }
 
-  // Добавляем в Настройки: загрузку аватарки, выбор шрифта, статус захода и установку на телефон
+  // Удобная смена и удаление аватарки в настройках
   const secProfile = document.getElementById('sec-profile');
   if (secProfile && !document.getElementById('ava-upload-box')) {
     const avaBox = document.createElement('div');
     avaBox.id = 'ava-upload-box';
-    avaBox.className = 'col-gap';
+    avaBox.className = 'ava-edit-wrap';
     avaBox.innerHTML = `
-      <label>Фото профиля (аватарка)</label>
-      <input type="file" id="set-avatar-file" accept="image/*">
-      <p id="my-last-seen-info" class="small-info"></p>`;
+      <div id="set-ava-preview" class="avatar ava-preview" title="Нажмите, чтобы выбрать фото">U</div>
+      <div class="col-gap" style="flex:1;">
+        <div class="row-gap">
+          <button type="button" id="pick-ava-btn" class="btn-secondary">📷 Поменять фото</button>
+          <button type="button" id="del-ava-btn" class="btn-danger" style="padding:8px 12px;">🗑</button>
+        </div>
+        <input type="file" id="set-avatar-file" accept="image/*" style="display:none;">
+        <p id="my-last-seen-info" class="small-info"></p>
+      </div>`;
     secProfile.prepend(avaBox);
 
-    document.getElementById('set-avatar-file').onchange = async (e) => {
+    const fileInp = document.getElementById('set-avatar-file');
+    document.getElementById('pick-ava-btn').onclick = () => fileInp.click();
+    document.getElementById('set-ava-preview').onclick = () => fileInp.click();
+
+    fileInp.onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const dataUrl = await compressAvatar(file);
       await dbMod.update(userRef, { avatar: dataUrl });
+      document.getElementById('set-ava-preview').innerHTML = `<img src="${dataUrl}">`;
       document.getElementById('nav-avatar').innerHTML = `<img src="${dataUrl}">`;
-      alert('Фото профиля обновлено!');
+      alert('✅ Новая фотография профиля установлена!');
+    };
+
+    document.getElementById('del-ava-btn').onclick = async () => {
+      await dbMod.remove(dbMod.ref(db, `users/${user.uid}/avatar`));
+      const letter = (usersMap[user.uid]?.name || 'U')[0].toUpperCase();
+      document.getElementById('set-ava-preview').textContent = letter;
+      document.getElementById('nav-avatar').textContent = letter;
+      alert('Фотография профиля удалена.');
     };
   }
 
@@ -199,7 +210,6 @@ authMod.onAuthStateChanged(auth, (user) => {
         <option value="'Consolas', monospace">Печатная машинка (Моно)</option>
       </select>`;
     secApp.appendChild(fontBox);
-
     const fSel = document.getElementById('set-font-family');
     fSel.value = savedFamily || "'Segoe UI', Roboto, sans-serif";
     fSel.onchange = () => applyFontFamily(fSel.value);
@@ -212,25 +222,26 @@ authMod.onAuthStateChanged(auth, (user) => {
     inst.className = 'install-box';
     inst.innerHTML = `
       <b>📲 Установить Sakura Chat на телефон или ПК</b>
-      <span style="font-size:12px;">Работает как отдельное приложение с иконкой сакуры на рабочем столе.</span>
-      <button id="trigger-install-btn" class="btn-install">Скачать / Установить приложение</button>`;
+      <span style="font-size:12px;">Отдельное приложение с иконкой сакуры на экране.</span>
+      <button id="trigger-install-btn" class="btn-install">Установить приложение</button>`;
     secSecurity.appendChild(inst);
-
     document.getElementById('trigger-install-btn').onclick = async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        deferredPrompt = null;
-      } else {
-        alert('Чтобы установить на телефон:\n• Android (Chrome): нажмите ⋮ справа вверху -> «Установить приложение».\n• iPhone (Safari): нажмите «Поделиться» (квадрат со стрелкой) -> «На экран Домой».');
-      }
+      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+      else alert('Установка на телефон:\n• Android (Chrome): меню ⋮ справа вверху -> «Установить приложение».\n• iPhone (Safari): «Поделиться» -> «На экран Домой».');
     };
   }
 
-  // Обновляем статус захода при открытии настроек
   document.getElementById('open-settings')?.addEventListener('click', () => {
     const me = usersMap[user.uid];
-    if (me && me.avatar) document.getElementById('nav-avatar').innerHTML = `<img src="${me.avatar}">`;
+    const prev = document.getElementById('set-ava-preview');
+    const navAv = document.getElementById('nav-avatar');
+    if (me && me.avatar) {
+      if (prev) prev.innerHTML = `<img src="${me.avatar}">`;
+      if (navAv) navAv.innerHTML = `<img src="${me.avatar}">`;
+    } else if (prev) {
+      prev.textContent = (me?.name || 'U')[0].toUpperCase();
+    }
     const info = document.getElementById('my-last-seen-info');
-    if (info) info.textContent = 'Ваш текущий статус: ' + formatLastSeen(me);
+    if (info) info.textContent = 'Статус: ' + formatLastSeen(me);
   });
 });
