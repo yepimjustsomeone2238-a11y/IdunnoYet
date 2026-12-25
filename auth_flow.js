@@ -18,8 +18,8 @@ const firebaseConfig = {
 
 // ВСТАВЬ СВОИ КЛЮЧИ ИЗ EMAILJS (бесплатно на emailjs.com):
 const EMAILJS_SERVICE = "service_g9bmpsg";
-const EMAILJS_TEMPLATE = "твой_template_id";
-const EMAILJS_KEY = "твой_public_key";
+const EMAILJS_TEMPLATE = "template_8v2wi5f";
+const EMAILJS_KEY = "6B9RuA9WXlg2szR34";
 
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
