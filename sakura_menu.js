@@ -1,4 +1,5 @@
 import { WALLPAPERS, applyWallpaper } from './wallpapers.js';
+import { LANGUAGES, getLangCode, t, applyTranslations } from './i18n.js';
 
 const base = "https://" + ["www", "gstatic", "com"].join(".") + "/firebasejs/10.12.2/";
 const { initializeApp, getApps } = await import(base + "firebase-app.js");
@@ -21,12 +22,27 @@ const auth = authMod.getAuth(app);
 const db = dbMod.getDatabase(app);
 
 const css = document.createElement('link');
-css.rel = 'stylesheet';
-css.href = 'sakura_menu.css';
+css.rel = 'stylesheet'; css.href = 'sakura_menu.css';
 document.head.appendChild(css);
 
 const ACCENTS = ['#5288c1', '#38bdf8', '#4ade80', '#e75480', '#fb923c', '#a855f7', '#f87171', '#eab308'];
 const NAME_COLS = ['#e75480', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
+
+function playDing() {
+  if (localStorage.getItem('sk-sound') === 'false') return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.25);
+  } catch {}
+}
 
 function applyThemeState() {
   const mode = localStorage.getItem('sk-theme-mode') || 'night';
@@ -47,11 +63,16 @@ function applyThemeState() {
   document.documentElement.style.setProperty('--sk-accent', accent);
   const defSc = localStorage.getItem('sk-def-scale') !== 'false';
   document.body.style.zoom = (defSc ? '100' : (localStorage.getItem('sk-scale') || '100')) + '%';
+
+  const powerSave = localStorage.getItem('sk-power-save') === 'true';
+  const canvas = document.getElementById('live-bg-canvas');
+  if (canvas) canvas.style.display = powerSave ? 'none' : 'block';
+
   const customWp = localStorage.getItem('sk-custom-wp');
   if (customWp) document.body.style.background = `url(${customWp}) center/cover no-repeat fixed`;
+  applyTranslations();
 }
 applyThemeState();
-
 authMod.onAuthStateChanged(auth, (user) => {
   if (!user || !window.location.pathname.includes('p1.html')) return;
 
@@ -88,6 +109,7 @@ authMod.onAuthStateChanged(auth, (user) => {
       if (!q) return;
       if (q.includes('тем') || q.includes('фон') || q.includes('chat')) renderThemes();
       else if (q.includes('приват') || q.includes('парол')) renderPrivacy();
+      else if (q.includes('язык') || q.includes('lang')) renderLanguages();
       else renderAccount();
     };
     const dots = document.createElement('button');
@@ -121,16 +143,28 @@ authMod.onAuthStateChanged(auth, (user) => {
     return row;
   }
 
+  function addToggleRow(parent, ico, text, storageKey, defVal = true, onChangeFn = null) {
+    const row = addRow(parent, ico, text, null, null);
+    const chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.className = 'sm-chk';
+    const saved = localStorage.getItem(storageKey);
+    chk.checked = saved === null ? defVal : saved === 'true';
+    chk.onchange = () => {
+      localStorage.setItem(storageKey, chk.checked);
+      if (onChangeFn) onChangeFn(chk.checked);
+    };
+    row.appendChild(chk);
+    return chk;
+  }
+
   function addSep(parent) {
-    const s = document.createElement('div');
-    s.className = 'sm-sep';
-    parent.appendChild(s);
+    const s = document.createElement('div'); s.className = 'sm-sep'; parent.appendChild(s);
   }
   function renderHome() {
-    const sc = setScreen('Настройки', null);
+    const sc = setScreen(t('settings'), null);
     const defSc = localStorage.getItem('sk-def-scale') !== 'false';
     const scaleVal = defSc ? '100' : (localStorage.getItem('sk-scale') || '100');
-    const lang = localStorage.getItem('sk-lang') || 'Русский';
+    const curLangObj = LANGUAGES.find(l => l.code === getLangCode()) || LANGUAGES[0];
 
     const prof = document.createElement('div');
     prof.className = 'sm-prof';
@@ -149,102 +183,180 @@ authMod.onAuthStateChanged(auth, (user) => {
 
     const qr = document.createElement('button');
     qr.className = 'sm-hbtn'; qr.style.color = 'var(--sk-accent)'; qr.textContent = '⊞';
-    qr.onclick = () => alert(`Профиль Sakura Chat:\nИмя: ${myData.name}\nЮзернейм: @${myData.username || 'не задан'}\nID: ${user.uid}`);
+    qr.onclick = renderAccount;
     prof.append(pLeft, qr);
     sc.appendChild(prof);
 
     addSep(sc);
-    addRow(sc, '⭐', 'Sakura Premium Preferences', null, renderPremPrefs);
+    addRow(sc, '⭐', t('pref'), null, renderPremPrefs);
     addSep(sc);
-    addRow(sc, '👤', 'Мой аккаунт', null, renderAccount);
-    addRow(sc, '🔔', 'Уведомления и звуки', null, () => alert('🔔 Звуковые уведомления и оповещения включены.'));
-    addRow(sc, '🔒', 'Конфиденциальность и безопасность', null, renderPrivacy);
-    addRow(sc, '💬', 'Настройки чатов (Themes)', null, renderThemes);
-    addRow(sc, '📁', 'Папки с чатами', null, () => alert('📁 Вкладки «Все», «Личные», «Группы» и «Каналы» доступны над списком чатов.'));
-    addRow(sc, '⚙️', 'Продвинутые настройки', null, () => alert('⚙️ Sakura Chat 2.0 • Облачная синхронизация активна.'));
-    addRow(sc, '🎙️', 'Динамики и камера', null, () => alert('🎙️ Используются системные устройства ввода и вывода.'));
-    addRow(sc, '🔋', 'Энергосбережение и анимации', null, () => alert('🔋 Аппаратное ускорение живых обоев включено.'));
-    addRow(sc, '🌐', 'Язык', lang, () => {
-      const next = lang === 'Русский' ? 'Українська' : (lang === 'Українська' ? 'English' : 'Русский');
-      localStorage.setItem('sk-lang', next);
-      renderHome();
-    });
+    addRow(sc, '👤', t('acc'), null, renderAccount);
+    addRow(sc, '🔔', t('notif'), null, renderNotifications);
+    addRow(sc, '🔒', t('priv'), null, renderPrivacy);
+    addRow(sc, '💬', t('chatSet'), null, renderThemes);
+    addRow(sc, '📁', t('folders'), null, renderFolders);
+    addRow(sc, '⚙️', t('adv'), null, renderAdvanced);
+    addRow(sc, '🎙️', t('media'), null, renderDevicesMedia);
+    addRow(sc, '🔋', t('battery'), null, renderBattery);
+    addRow(sc, '🌐', t('lang'), curLangObj.native, renderLanguages);
 
     addSep(sc);
-    const scRow = addRow(sc, '👁️', 'Стандартный масштаб интерфейса', null, null);
-    const chk = document.createElement('input');
-    chk.type = 'checkbox'; chk.className = 'sm-chk'; chk.checked = defSc;
-    chk.onchange = () => { localStorage.setItem('sk-def-scale', chk.checked); applyThemeState(); renderHome(); };
-    scRow.appendChild(chk);
-
+    addToggleRow(sc, '👁️', t('scale'), 'sk-def-scale', true, () => { applyThemeState(); renderHome(); });
     const rngPad = document.createElement('div');
-    rngPad.className = 'sm-pad';
-    rngPad.style.opacity = defSc ? '0.45' : '1';
+    rngPad.className = 'sm-pad'; rngPad.style.opacity = defSc ? '0.45' : '1';
     const rngRow = document.createElement('div');
     rngRow.style.cssText = 'display:flex;align-items:center;gap:12px;';
     const rng = document.createElement('input');
     rng.type = 'range'; rng.min = '80'; rng.max = '125'; rng.step = '5';
     rng.value = scaleVal; rng.disabled = defSc; rng.style.flex = '1';
-    const lbl = document.createElement('b');
-    lbl.style.fontSize = '13px'; lbl.textContent = scaleVal + '%';
+    const lbl = document.createElement('b'); lbl.style.fontSize = '13px'; lbl.textContent = scaleVal + '%';
     rng.oninput = () => { lbl.textContent = rng.value + '%'; localStorage.setItem('sk-scale', rng.value); applyThemeState(); };
-    rngRow.append(rng, lbl);
-    rngPad.appendChild(rngRow);
-    sc.appendChild(rngPad);
+    rngRow.append(rng, lbl); rngPad.appendChild(rngRow); sc.appendChild(rngPad);
 
     addSep(sc);
-    addRow(sc, '💜', 'Sakura Premium', myData.isPremium ? 'Активен' : '0$', renderPremPrefs);
-    addRow(sc, '🌟', 'Мои Звёзды Сакуры', '0', () => alert('🌟 Баланс: 0 Звёзд Сакуры.'));
-    addRow(sc, '🏪', 'Sakura Бизнес', null, () => alert('🏪 Публичные каналы и боты поддержки доступны бесплатно.'));
-    addRow(sc, '🎁', 'Отправить подарок', null, () => alert('🎁 Подписка Sakura Premium сейчас бесплатна (0$) для всех!'));
+    addRow(sc, '💜', t('prem'), myData.isPremium ? t('active') : t('free'), renderPremPrefs);
+    addRow(sc, '🌟', t('stars'), String(myData.stars || 0), renderStars);
+    addRow(sc, '🏪', t('biz'), null, renderBusiness);
+    addRow(sc, '🎁', t('gift'), null, renderGift);
 
     addSep(sc);
     const openChat = (id) => { modal.style.display = 'none'; document.querySelector(`[data-chat="${id}"]`)?.click(); };
-    addRow(sc, '❓', 'Вопросы о Sakura Chat', null, () => openChat('sakura_ai'));
-    addRow(sc, '💡', 'Возможности Sakura', null, () => openChat('sakura_ai'));
-    addRow(sc, '💬', 'Задать вопрос поддержке', null, () => openChat('sakura_bot'));
+    addRow(sc, '❓', t('faq'), null, () => openChat('sakura_ai'));
+    addRow(sc, '💡', t('feat'), null, () => openChat('sakura_ai'));
+    addRow(sc, '💬', t('ask'), null, () => openChat('sakura_bot'));
+  }
+  function renderLanguages() {
+    const sc = setScreen(t('lang'), renderHome);
+    const cur = getLangCode();
+    LANGUAGES.forEach(l => {
+      addRow(sc, l.code === cur ? '✅' : '🌐', `${l.native} (${l.name})`, l.code.toUpperCase(), () => {
+        localStorage.setItem('sk-lang-code', l.code);
+        applyTranslations();
+        renderLanguages();
+      });
+    });
+  }
+
+  function renderNotifications() {
+    const sc = setScreen(t('notif'), renderHome);
+    addToggleRow(sc, '🔊', 'Звук сообщений', 'sk-sound', true, (v) => { if (v) playDing(); });
+    addToggleRow(sc, '🔔', 'Всплывающие уведомления', 'sk-toasts', true);
+    addToggleRow(sc, '📳', 'Вибрация на телефоне', 'sk-vibe', true);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const btn = document.createElement('button'); btn.className = 'btn-secondary';
+    btn.textContent = '🎵 Проверить звук уведомления'; btn.onclick = playDing;
+    pad.appendChild(btn); sc.appendChild(pad);
+  }
+
+  function renderFolders() {
+    const sc = setScreen(t('folders'), renderHome);
+    addToggleRow(sc, '📂', 'Показывать панель папок над чатами', 'sk-show-folders', true, (v) => {
+      const bar = document.querySelector('.folder-tabs');
+      if (bar) bar.style.display = v ? 'flex' : 'none';
+    });
+    addRow(sc, '💬', 'Все чаты', 'Закреплено', null);
+    addRow(sc, '👤', 'Личные переписки', 'Активно', null);
+    addRow(sc, '👥', 'Группы и сообщества', 'Активно', null);
+    addRow(sc, '📢', 'Каналы', 'Активно', null);
+  }
+
+  function renderAdvanced() {
+    const sc = setScreen(t('adv'), renderHome);
+    addToggleRow(sc, '↵', 'Отправка сообщения по Enter', 'sk-enter-send', true);
+    addToggleRow(sc, '🖼️', 'Автозагрузка изображений', 'sk-auto-img', true);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const clr = document.createElement('button'); clr.className = 'btn-danger';
+    clr.textContent = '🧹 Очистить локальный кэш и перезагрузить';
+    clr.onclick = async () => {
+      if ('caches' in window) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
+      location.reload();
+    };
+    pad.appendChild(clr); sc.appendChild(pad);
+  }
+
+  async function renderDevicesMedia() {
+    const sc = setScreen(t('media'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    pad.innerHTML = '<div class="sm-sub">Проверка микрофонов и камер...</div>';
+    sc.appendChild(pad);
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      pad.innerHTML = '';
+      addRow(sc, '🎤', 'Микрофоны', `${devs.filter(d => d.kind === 'audioinput').length} найдено`, null);
+      addRow(sc, '📷', 'Камеры', `${devs.filter(d => d.kind === 'videoinput').length} найдено`, null);
+      const testBtn = document.createElement('button'); testBtn.className = 'btn-secondary';
+      testBtn.textContent = '🔊 Проверить динамики'; testBtn.onclick = playDing;
+      pad.appendChild(testBtn);
+    } catch { pad.innerHTML = '<div class="sm-sub">Нет доступа к списку устройств.</div>'; }
+  }
+
+  function renderBattery() {
+    const sc = setScreen(t('battery'), renderHome);
+    addToggleRow(sc, '🔋', 'Режим энергосбережения (откл. живой фон)', 'sk-power-save', false, applyThemeState);
+    addToggleRow(sc, '✨', 'Плавные анимации интерфейса', 'sk-anims', true);
+  }
+
+  function renderStars() {
+    const sc = setScreen(t('stars'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    pad.innerHTML = `<div class="premium-card"><h4>🌟 Баланс: ${myData.stars || 0} Звёзд Сакуры</h4><p>Ежедневный бонус для отправки подарков друзьям.</p></div>`;
+    const claim = document.createElement('button'); claim.className = 'btn-primary';
+    claim.textContent = '🎁 Забрать +10 бесплатных Звёзд';
+    claim.onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { stars: (myData.stars || 0) + 10 }); renderStars(); };
+    pad.appendChild(claim); sc.appendChild(pad);
+  }
+
+  function renderBusiness() {
+    const sc = setScreen(t('biz'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const lbl = document.createElement('label'); lbl.textContent = 'Автоответчик (приветствие в ЛС)';
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = myData.bizGreeting || '';
+    const btn = document.createElement('button'); btn.className = 'btn-primary'; btn.textContent = t('save');
+    btn.onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { bizGreeting: inp.value.trim() }); alert('✅ Сохранено!'); };
+    pad.append(lbl, inp, btn); sc.appendChild(pad);
+  }
+
+  function renderGift() {
+    const sc = setScreen(t('gift'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const btn = document.createElement('button'); btn.className = 'btn-primary';
+    btn.textContent = '🌸 Отправить подарок в Общий чат';
+    btn.onclick = async () => {
+      await dbMod.push(dbMod.ref(db, 'messages'), {
+        sender: myData.name || 'Участник', uid: user.uid,
+        text: '🎁 Отправил(а) праздничный подарок 🌸 Ветка цветущей сакуры!',
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      });
+      modal.style.display = 'none';
+    };
+    pad.appendChild(btn); sc.appendChild(pad);
   }
   function renderThemes() {
-    const sc = setScreen('Настройки чатов', renderHome);
+    const sc = setScreen(t('chatSet'), renderHome);
     const mode = localStorage.getItem('sk-theme-mode') || 'night';
     const accent = localStorage.getItem('sk-accent') || '#5288c1';
     const nameCol = myData.nameColor || '#e75480';
     const autoN = localStorage.getItem('sk-auto-night') || 'off';
     const autoTxt = { off: 'Выкл', schedule: 'По расписанию', system: 'Системный' };
 
-    const sec1 = document.createElement('div');
-    sec1.className = 'sm-sec'; sec1.textContent = 'Темы (Themes)';
-    sc.appendChild(sec1);
-
-    const grid = document.createElement('div');
-    grid.className = 'sm-themes';
-    const themes = [
+    const grid = document.createElement('div'); grid.className = 'sm-themes';
+    [
       { id: 'classic', name: 'Классика', bg: 'linear-gradient(135deg,#b8df9e,#8ec47e)', b1: '#fff', b2: '#effdde', wp: 'classic-garden' },
       { id: 'day', name: 'День', bg: 'linear-gradient(135deg,#8ec5fc,#e0c3fc)', b1: '#fff', b2: '#5288c1', wp: 'classic-day' },
       { id: 'sakura-night', name: 'Сакура', bg: 'linear-gradient(135deg,#2b193d,#4a154b)', b1: '#38224e', b2: '#e75480', wp: 'night-sakura' },
       { id: 'night', name: 'Ночь', bg: '#17212b', b1: '#242f3d', b2: '#3b526b', wp: 'classic-night' }
-    ];
-    themes.forEach(t => {
+    ].forEach(th => {
       const card = document.createElement('div');
-      card.className = 'sm-tcard' + (mode === t.id ? ' active' : '');
-      card.innerHTML = `<div class="sm-tbox" style="background:${t.bg};"><div class="sm-b1" style="background:${t.b1};"></div><div class="sm-b2" style="background:${t.b2};"></div><div class="sm-rad"></div></div><span>${t.name}</span>`;
-      card.onclick = () => {
-        localStorage.setItem('sk-theme-mode', t.id);
-        localStorage.removeItem('sk-custom-wp');
-        applyWallpaper(t.wp);
-        applyThemeState();
-        renderThemes();
-      };
+      card.className = 'sm-tcard' + (mode === th.id ? ' active' : '');
+      card.innerHTML = `<div class="sm-tbox" style="background:${th.bg};"><div class="sm-b1" style="background:${th.b1};"></div><div class="sm-b2" style="background:${th.b2};"></div><div class="sm-rad"></div></div><span>${th.name}</span>`;
+      card.onclick = () => { localStorage.setItem('sk-theme-mode', th.id); localStorage.removeItem('sk-custom-wp'); applyWallpaper(th.wp); applyThemeState(); renderThemes(); };
       grid.appendChild(card);
     });
     sc.appendChild(grid);
 
-    const dotsBar = document.createElement('div');
-    dotsBar.className = 'sm-dots';
+    const dotsBar = document.createElement('div'); dotsBar.className = 'sm-dots';
     ACCENTS.forEach(c => {
-      const d = document.createElement('div');
-      d.className = 'sm-dot' + (c === accent ? ' active' : '');
-      d.style.background = c;
+      const d = document.createElement('div'); d.className = 'sm-dot' + (c === accent ? ' active' : ''); d.style.background = c;
       d.onclick = () => { localStorage.setItem('sk-accent', c); applyThemeState(); renderThemes(); };
       dotsBar.appendChild(d);
     });
@@ -253,181 +365,103 @@ authMod.onAuthStateChanged(auth, (user) => {
     addSep(sc);
     const ncolRow = addRow(sc, '🎨', 'Цвет вашего имени', null, async () => {
       const next = NAME_COLS[(NAME_COLS.indexOf(nameCol) + 1) % NAME_COLS.length];
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { nameColor: next });
-      renderThemes();
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { nameColor: next }); renderThemes();
     });
     const pill = document.createElement('span');
     pill.style.cssText = `background:${nameCol}25;color:${nameCol};padding:3px 10px;border-radius:8px;font-weight:700;font-size:12px;`;
-    pill.textContent = myData.name || 'Имя';
-    ncolRow.appendChild(pill);
+    pill.textContent = myData.name || 'Имя'; ncolRow.appendChild(pill);
 
     addRow(sc, '🌙', 'Авто-ночной режим', autoTxt[autoN], () => {
       const ord = ['off', 'schedule', 'system'];
-      localStorage.setItem('sk-auto-night', ord[(ord.indexOf(autoN) + 1) % ord.length]);
-      applyThemeState();
-      renderThemes();
+      localStorage.setItem('sk-auto-night', ord[(ord.indexOf(autoN) + 1) % ord.length]); applyThemeState(); renderThemes();
     });
 
-    if (autoN === 'schedule') {
-      const sch = document.createElement('div');
-      sch.className = 'sm-pad';
-      sch.innerHTML = `<div class="row-gap" style="align-items:center;"><span>С</span><input type="time" id="t-s1" value="${localStorage.getItem('sk-night-start') || '22:00'}"><span>до</span><input type="time" id="t-s2" value="${localStorage.getItem('sk-night-end') || '07:00'}"></div>`;
-      sc.appendChild(sch);
-      sch.querySelector('#t-s1').onchange = (e) => { localStorage.setItem('sk-night-start', e.target.value); applyThemeState(); };
-      sch.querySelector('#t-s2').onchange = (e) => { localStorage.setItem('sk-night-end', e.target.value); applyThemeState(); };
-    }
-
-    addRow(sc, '🔤', 'Шрифт', 'Сменить', () => {
-      const f = ["'Segoe UI', Roboto, sans-serif", "'Comic Sans MS', cursive", "'Georgia', serif", "'Consolas', monospace"];
-      const next = f[(f.indexOf(localStorage.getItem('chat-font-family') || f[0]) + 1) % f.length];
-      localStorage.setItem('chat-font-family', next);
-      document.body.style.fontFamily = next;
-    });
-
-    addSep(sc);
     const curWp = WALLPAPERS.find(w => w.id === (localStorage.getItem('chat-wp') || 'sakura-live')) || WALLPAPERS[0];
     const customWp = localStorage.getItem('sk-custom-wp');
-    const wpRow = document.createElement('div');
-    wpRow.className = 'sm-wp-row';
-    const thumb = document.createElement('div');
-    thumb.className = 'sm-wp-thumb';
-    if (customWp) thumb.style.backgroundImage = `url(${customWp})`;
-    else thumb.style.background = curWp.bg;
+    const wpRow = document.createElement('div'); wpRow.className = 'sm-wp-row';
+    const thumb = document.createElement('div'); thumb.className = 'sm-wp-thumb';
+    if (customWp) thumb.style.backgroundImage = `url(${customWp})`; else thumb.style.background = curWp.bg;
 
-    const links = document.createElement('div');
-    links.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
-    const bGal = document.createElement('button');
-    bGal.className = 'sm-link'; bGal.textContent = 'Выбрать из галереи (20 фонов)';
-    const bFile = document.createElement('button');
-    bFile.className = 'sm-link'; bFile.textContent = 'Выбрать из файла';
-    const finp = document.createElement('input');
-    finp.type = 'file'; finp.accept = 'image/*'; finp.style.display = 'none';
+    const links = document.createElement('div'); links.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+    const bGal = document.createElement('button'); bGal.className = 'sm-link'; bGal.textContent = 'Выбрать из галереи (20 фонов)';
+    const bFile = document.createElement('button'); bFile.className = 'sm-link'; bFile.textContent = 'Выбрать из файла';
+    const finp = document.createElement('input'); finp.type = 'file'; finp.accept = 'image/*'; finp.style.display = 'none';
     bFile.onclick = () => finp.click();
     finp.onchange = (e) => {
       const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = (ev) => { localStorage.setItem('sk-custom-wp', ev.target.result); applyThemeState(); renderThemes(); };
-      r.readAsDataURL(f);
+      const r = new FileReader(); r.onload = (ev) => { localStorage.setItem('sk-custom-wp', ev.target.result); applyThemeState(); renderThemes(); }; r.readAsDataURL(f);
     };
-    links.append(bGal, bFile, finp);
-    wpRow.append(thumb, links);
-    sc.appendChild(wpRow);
+    links.append(bGal, bFile, finp); wpRow.append(thumb, links); sc.appendChild(wpRow);
 
-    const galBox = document.createElement('div');
-    galBox.className = 'sm-pad'; galBox.style.display = 'none';
-    const galGrid = document.createElement('div');
-    galGrid.className = 'wp-grid';
+    const galBox = document.createElement('div'); galBox.className = 'sm-pad'; galBox.style.display = 'none';
+    const galGrid = document.createElement('div'); galGrid.className = 'wp-grid';
     WALLPAPERS.forEach(w => {
-      const tile = document.createElement('div');
-      tile.className = 'wp-tile'; tile.style.background = w.bg; tile.textContent = w.name;
+      const tile = document.createElement('div'); tile.className = 'wp-tile'; tile.style.background = w.bg; tile.textContent = w.name;
       tile.onclick = () => { localStorage.removeItem('sk-custom-wp'); applyWallpaper(w.id); renderThemes(); };
       galGrid.appendChild(tile);
     });
-    galBox.appendChild(galGrid);
-    sc.appendChild(galBox);
+    galBox.appendChild(galGrid); sc.appendChild(galBox);
     bGal.onclick = () => { galBox.style.display = galBox.style.display === 'none' ? 'flex' : 'none'; };
   }
+
   function renderPrivacy() {
-    const sc = setScreen('Конфиденциальность', renderHome);
+    const sc = setScreen(t('priv'), renderHome);
     addRow(sc, '🔑', 'Облачный пароль', myData.cloudPassword ? 'Вкл' : 'Выкл', async () => {
       const p = prompt('Облачный пароль (от 4 символов):');
       if (p && p.length >= 4) { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { cloudPassword: p }); renderPrivacy(); }
     });
     addRow(sc, '📱', 'Номер телефона видят', myData.privPhone === 'all' ? 'Все' : 'Никто', async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privPhone: myData.privPhone === 'all' ? 'nobody' : 'all' });
-      renderPrivacy();
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privPhone: myData.privPhone === 'all' ? 'nobody' : 'all' }); renderPrivacy();
     });
     addRow(sc, '🕒', 'Время захода и «в сети»', myData.hideOnline ? 'Никто' : 'Все', async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { hideOnline: !myData.hideOnline });
-      renderPrivacy();
-    });
-    addRow(sc, '💬', 'Личные сообщения', myData.privDm === 'nobody' ? 'Никто' : 'Все', async () => {
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { privDm: myData.privDm === 'nobody' ? 'all' : 'nobody' });
-      renderPrivacy();
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { hideOnline: !myData.hideOnline }); renderPrivacy();
     });
   }
 
   function renderAccount() {
-    const sc = setScreen('Мой аккаунт', renderHome);
-    const pad = document.createElement('div');
-    pad.className = 'sm-pad';
-
-    const avaBtn = document.createElement('button');
-    avaBtn.type = 'button'; avaBtn.className = 'btn-secondary'; avaBtn.textContent = '📷 Сменить фото профиля';
-    const fileInp = document.createElement('input');
-    fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.style.display = 'none';
+    const sc = setScreen(t('acc'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const avaBtn = document.createElement('button'); avaBtn.type = 'button'; avaBtn.className = 'btn-secondary'; avaBtn.textContent = '📷 Сменить фото профиля';
+    const fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = 'image/*'; fileInp.style.display = 'none';
     avaBtn.onclick = () => fileInp.click();
     fileInp.onchange = (e) => {
       const file = e.target.files[0]; if (!file) return;
-      const r = new FileReader();
-      r.onload = (ev) => {
-        const img = new Image();
-        img.onload = async () => {
+      const r = new FileReader(); r.onload = (ev) => {
+        const img = new Image(); img.onload = async () => {
           const c = document.createElement('canvas'); c.width = 200; c.height = 200;
-          const m = Math.min(img.width, img.height);
-          c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 200, 200);
+          const m = Math.min(img.width, img.height); c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 200, 200);
           await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { avatar: c.toDataURL('image/jpeg', 0.85) });
           alert('✅ Аватарка обновлена!');
-        };
-        img.src = ev.target.result;
-      };
-      r.readAsDataURL(file);
+        }; img.src = ev.target.result;
+      }; r.readAsDataURL(file);
     };
-
-    const addField = (label, val, type = 'text') => {
-      const l = document.createElement('label'); l.textContent = label;
-      const i = document.createElement('input'); i.type = type; i.value = val || '';
-      pad.append(l, i);
-      return i;
-    };
-
+    const addField = (label, val) => { const l = document.createElement('label'); l.textContent = label; const i = document.createElement('input'); i.value = val || ''; pad.append(l, i); return i; };
     pad.append(avaBtn, fileInp);
-    const iName = addField('Имя', myData.name);
-    const iUser = addField('@username', myData.username);
+    const iUser = addField('@username *', myData.username);
+    const iNick = addField('Никнейм (если пусто — @username)', myData.name);
+    const iFull = addField('Имя и фамилия (необязательно)', myData.fullName);
     const iBio = addField('О себе', myData.bio);
-    const iPhone = addField('Телефон', myData.phone, 'tel');
-
-    const saveBtn = document.createElement('button');
-    saveBtn.type = 'button'; saveBtn.className = 'btn-primary'; saveBtn.textContent = 'Сохранить профиль';
+    const saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'btn-primary'; saveBtn.textContent = t('save');
     saveBtn.onclick = async () => {
-      const name = iName.value.trim();
       const username = iUser.value.trim().replace(/^@+/, '').toLowerCase();
-      if (!name) return alert('Укажите имя');
-      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { name, username, bio: iBio.value.trim(), phone: iPhone.value.trim() });
-      alert('✅ Сохранено!');
-      renderHome();
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) return alert('Неверный @username');
+      await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { name: iNick.value.trim() || username, username, fullName: iFull.value.trim(), bio: iBio.value.trim() });
+      alert('✅ Сохранено!'); renderHome();
     };
-    pad.appendChild(saveBtn);
-    sc.appendChild(pad);
+    pad.appendChild(saveBtn); sc.appendChild(pad);
   }
 
   function renderPremPrefs() {
-    const sc = setScreen('Sakura Premium Preferences', renderHome);
-    const pad = document.createElement('div');
-    pad.className = 'sm-pad';
-    const card = document.createElement('div');
-    card.className = 'premium-card';
+    const sc = setScreen(t('pref'), renderHome);
+    const pad = document.createElement('div'); pad.className = 'sm-pad';
+    const card = document.createElement('div'); card.className = 'premium-card';
     card.innerHTML = '<h4>⭐ Sakura Premium — $0.00</h4><p>Звёздочка возле имени, режим призрака, секунды во времени и компактные чаты.</p>';
-    const buyBtn = document.createElement('button');
-    buyBtn.type = 'button'; buyBtn.className = 'btn-premium';
+    const buyBtn = document.createElement('button'); buyBtn.type = 'button'; buyBtn.className = 'btn-premium';
     buyBtn.textContent = myData.isPremium ? '✅ Подписка активна' : 'Активировать бесплатно (0$)';
     buyBtn.onclick = async () => { await dbMod.update(dbMod.ref(db, 'users/' + user.uid), { isPremium: true }); renderPremPrefs(); };
-    card.appendChild(buyBtn);
-    pad.appendChild(card);
-    sc.appendChild(pad);
-
-    const toggles = [
-      { ico: '👻', label: 'Режим призрака', key: 'prem-ghost' },
-      { ico: '⏱️', label: 'Секунды во времени', key: 'prem-seconds' },
-      { ico: '📑', label: 'Компактные чаты', key: 'prem-compact', extra: (v) => document.body.classList.toggle('compact-chats', v) }
-    ];
-    toggles.forEach(t => {
-      const row = addRow(sc, t.ico, t.label, null, null);
-      const chk = document.createElement('input');
-      chk.type = 'checkbox'; chk.className = 'sm-chk';
-      chk.checked = localStorage.getItem(t.key) === 'true';
-      chk.onchange = () => { localStorage.setItem(t.key, chk.checked); if (t.extra) t.extra(chk.checked); };
-      row.appendChild(chk);
-    });
+    card.appendChild(buyBtn); pad.appendChild(card); sc.appendChild(pad);
+    addToggleRow(sc, '👻', 'Режим призрака', 'prem-ghost', false);
+    addToggleRow(sc, '⏱️', 'Секунды во времени', 'prem-seconds', false);
+    addToggleRow(sc, '📑', 'Компактные чаты', 'prem-compact', false, (v) => document.body.classList.toggle('compact-chats', v));
   }
 });
