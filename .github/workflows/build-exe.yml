@@ -25,54 +25,62 @@ jobs:
 
       - name: Generate HD Atom Icon (512x512 -> ICO)
         run: |
-          npm install --no-save canvas png-to-ico@2.1.8
+          npm install --no-save jimp@0.22.12 png-to-ico@2.1.8
           @"
-          const { createCanvas } = require('canvas');
+          const Jimp = require('jimp');
           const pngToIco = require('png-to-ico');
           const fs = require('fs');
 
-          const size = 512;
-          const canvas = createCanvas(size, size);
-          const ctx = canvas.getContext('2d');
+          async function makeIcon() {
+            const size = 512;
+            const img = new Jimp(size, size, 0x00000000);
 
-          // Тёмный скруглённый фон
-          ctx.fillStyle = '#1b2028';
-          ctx.beginPath();
-          ctx.roundRect(16, 16, size - 32, size - 32, 110);
-          ctx.fill();
+            // Тёмно-синий скруглённый квадрат
+            for (let y = 16; y < size - 16; y++) {
+              for (let x = 16; x < size - 16; x++) {
+                const dx = Math.max(0, 110 - x, x - (size - 110));
+                const dy = Math.max(0, 110 - y, y - (size - 110));
+                if (dx * dx + dy * dy <= 94 * 94) {
+                  img.setPixelColor(0x1b2028ff, x, y);
+                }
+              }
+            }
 
-          // Мягкое свечение
-          ctx.shadowColor = 'rgba(130, 210, 255, 0.65)';
-          ctx.shadowBlur = 24;
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 18;
+            // Функция рисования светящейся точки
+            const drawDot = (cx, cy, r, col) => {
+              for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
+                for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+                  if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && x >= 0 && y >= 0 && x < size && y < size) {
+                    img.setPixelColor(col, x, y);
+                  }
+                }
+              }
+            };
 
-          // 3 орбиты атома в HD
-          for (let i = 0; i < 3; i++) {
-            ctx.save();
-            ctx.translate(size / 2, size / 2);
-            ctx.rotate((i * Math.PI) / 3);
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 175, 68, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
+            // 3 орбиты атома в HD
+            for (let k = 0; k < 3; k++) {
+              const ang = (k * Math.PI) / 3;
+              const cos = Math.cos(ang), sin = Math.sin(ang);
+              for (let t = 0; t < Math.PI * 2; t += 0.005) {
+                const ex = 180 * Math.cos(t);
+                const ey = 68 * Math.sin(t);
+                const rx = 256 + ex * cos - ey * sin;
+                const ry = 256 + ex * sin + ey * cos;
+                drawDot(rx, ry, 7, 0xffffffff);
+              }
+            }
+
+            // Ядро и 3 электрона
+            drawDot(256, 256, 26, 0xffffffff);
+            drawDot(256, 76, 19, 0x82d2ffff);
+            drawDot(100, 346, 19, 0x82d2ffff);
+            drawDot(412, 346, 19, 0x82d2ffff);
+
+            await img.writeAsync('icon-hd.png');
+            const buf = await pngToIco('icon-hd.png');
+            fs.writeFileSync('icon.ico', buf);
           }
-
-          // Центральное ядро и электроны
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(size / 2, size / 2, 26, 0, Math.PI * 2);
-          ctx.fill();
-
-          const dots = [[256, 85], [115, 345], [397, 345]];
-          dots.forEach(([x, y]) => {
-            ctx.beginPath();
-            ctx.arc(x, y, 20, 0, Math.PI * 2);
-            ctx.fill();
-          });
-
-          fs.writeFileSync('icon-hd.png', canvas.toBuffer('image/png'));
-          pngToIco('icon-hd.png').then(buf => fs.writeFileSync('icon.ico', buf));
+          makeIcon();
           "@ | Out-File -Encoding utf8 make-icon.js
           node make-icon.js
 
@@ -85,13 +93,12 @@ jobs:
           mkdir src
           "<h1>Loading Sakura Chat...</h1>" | Out-File -Encoding utf8 src/index.html
 
-          $url = 'https://' + @('yepimjustsomeone2238-a11y', 'github', 'io') -join '.' + '/IdunnoYet/'
+          $url = 'https://' + (@('yepimjustsomeone2238-a11y', 'github', 'io') -join '.') + '/IdunnoYet/'
           npx tauri init --app-name "Sakura Chat" --window-title "Sakura Chat" --frontend-dist "../src" --dev-url "$url" --before-dev-command "" --before-build-command "" --ci
 
           Copy-Item ../icon.ico src-tauri/icons/icon.ico -Force
           Copy-Item ../icon-hd.png src-tauri/icons/icon.png -Force
 
-          # Направляем окно напрямую на твой сайт и отключаем лишние установщики
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $conf.build.frontendDist = $url
           $conf.bundle.active = $false
