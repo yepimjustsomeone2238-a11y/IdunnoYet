@@ -3,15 +3,15 @@ const { initializeApp } = await import(base + "firebase-app.js");
 const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } = await import(base + "firebase-auth.js");
 const { getDatabase, ref, push, onChildAdded } = await import(base + "firebase-database.js");
 
-// ЗАМЕНИ НА СВОИ ДАННЫЕ ИЗ FIREBASE:
 const firebaseConfig = {
-  apiKey: "ВСТАВЬ_СВОЙ_API_KEY",
-  authDomain: "ВСТАВЬ_СВОЙ_AUTH_DOMAIN",
-  databaseURL: "ВСТАВЬ_СВОЙ_DATABASE_URL",
-  projectId: "ВСТАВЬ_СВОЙ_PROJECT_ID",
-  storageBucket: "ВСТАВЬ_СВОЙ_STORAGE_BUCKET",
-  messagingSenderId: "ВСТАВЬ_СВОЙ_SENDER_ID",
-  appId: "ВСТАВЬ_СВОЙ_APP_ID"
+  apiKey: "AIzaSyAUcj4vPmN3goxYuYQ4dSy0rGUgLA9GTo4",
+  authDomain: "idunnoyett-57244.firebaseapp.com",
+  databaseURL: "https://idunnoyett-57244-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "idunnoyett-57244",
+  storageBucket: "idunnoyett-57244.firebasestorage.app",
+  messagingSenderId: "417282682461",
+  appId: "1:417282682461:web:e1a70636aa6524ef2da7b4",
+  measurementId: "G-W1ZDBBJW7N"
 };
 
 const app = initializeApp(firebaseConfig);
