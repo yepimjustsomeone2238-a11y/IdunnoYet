@@ -1,34 +1,62 @@
-name: Build Windows EXE
+name: Build Sakura Chat EXE
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  build-windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Create single EXE
+      - name: Create Electron wrapper
         run: |
-          npx nativefier "https://yepimjustsomeone2238-a11y.github.io/IdunnoYet/" --name "MyApp" --icon icon.jpg --portable
+          mkdir app-build
+          if (Test-Path icon.jpg) { Copy-Item icon.jpg app-build/icon.jpg }
+          cd app-build
+          npm init -y
+          npm pkg set name="sakura-chat" productName="Sakura Chat" version="1.0.0" main="main.js"
+          npm install --save-dev electron electron-builder
 
-      - name: Find EXE file
-        id: find_exe
-        shell: bash
-        run: |
-          EXE_PATH=$(find . -name "*.exe" | head -n 1)
-          echo "exe_path=$EXE_PATH" >> $GITHUB_OUTPUT
+          @"
+          const { app, BrowserWindow } = require('electron');
+          app.setName('Sakura Chat');
+          app.whenReady().then(() => {
+            const win = new BrowserWindow({
+              width: 1150,
+              height: 760,
+              title: 'Sakura Chat',
+              icon: 'icon.jpg',
+              autoHideMenuBar: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+              }
+            });
+            const siteUrl = 'https://' + ['yepimjustsomeone2238-a11y', 'github', 'io'].join('.') + '/IdunnoYet/';
+            win.loadURL(siteUrl);
+          });
+          app.on('window-all-closed', () => app.quit());
+          "@ | Out-File -Encoding utf8 main.js
 
-      - name: Publish to Releases
+      - name: Build single portable EXE
+        working-directory: app-build
+        run: npx electron-builder --win portable --config.win.target=portable --config.portable.artifactName="SakuraChat.exe"
+
+      - name: Upload EXE to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0
-          name: "Скачать MyApp для Windows"
-          files: ${{ steps.find_exe.outputs.exe_path }}
+          tag_name: latest-exe
+          name: Sakura Chat (Windows)
+          files: app-build/dist/SakuraChat.exe
