@@ -35,7 +35,6 @@ jobs:
             const size = 512;
             const img = new Jimp(size, size, 0x00000000);
 
-            // Тёмно-синий скруглённый квадрат
             for (let y = 16; y < size - 16; y++) {
               for (let x = 16; x < size - 16; x++) {
                 const dx = Math.max(0, 110 - x, x - (size - 110));
@@ -46,7 +45,6 @@ jobs:
               }
             }
 
-            // Функция рисования светящейся точки
             const drawDot = (cx, cy, r, col) => {
               for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
                 for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
@@ -57,7 +55,6 @@ jobs:
               }
             };
 
-            // 3 орбиты атома в HD
             for (let k = 0; k < 3; k++) {
               const ang = (k * Math.PI) / 3;
               const cos = Math.cos(ang), sin = Math.sin(ang);
@@ -70,7 +67,6 @@ jobs:
               }
             }
 
-            // Ядро и 3 электрона
             drawDot(256, 256, 26, 0xffffffff);
             drawDot(256, 76, 19, 0x82d2ffff);
             drawDot(100, 346, 19, 0x82d2ffff);
@@ -84,25 +80,70 @@ jobs:
           "@ | Out-File -Encoding utf8 make-icon.js
           node make-icon.js
 
-      - name: Initialize & Build Tauri Standalone EXE
+      - name: Build Tauri Standalone EXE
         run: |
-          mkdir tauri-app
+          mkdir -p tauri-app/src-tauri/src
+          mkdir -p tauri-app/src-tauri/icons
+          Copy-Item icon.ico tauri-app/src-tauri/icons/icon.ico -Force
+          Copy-Item icon-hd.png tauri-app/src-tauri/icons/icon.png -Force
+
           cd tauri-app
           npm init -y
           npm install --save-dev @tauri-apps/cli@2
-          mkdir src
-          "<h1>Loading Sakura Chat...</h1>" | Out-File -Encoding utf8 src/index.html
 
-          $url = 'https://' + (@('yepimjustsomeone2238-a11y', 'github', 'io') -join '.') + '/IdunnoYet/'
-          npx tauri init --app-name "Sakura Chat" --window-title "Sakura Chat" --frontend-dist "../src" --dev-url "$url" --before-dev-command "" --before-build-command "" --ci
+          $siteUrl = 'https://' + (@('yepimjustsomeone2238-a11y', 'github', 'io') -join '.') + '/IdunnoYet/'
 
-          Copy-Item ../icon.ico src-tauri/icons/icon.ico -Force
-          Copy-Item ../icon-hd.png src-tauri/icons/icon.png -Force
+          @"
+          [package]
+          name = "sakura-chat"
+          version = "1.0.0"
+          edition = "2021"
 
-          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          $conf.build.frontendDist = $url
-          $conf.bundle.active = $false
-          $conf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json
+          [build-dependencies]
+          tauri-build = { version = "2", features = [] }
+
+          [dependencies]
+          tauri = { version = "2", features = [] }
+          "@ | Out-File -Encoding utf8 src-tauri/Cargo.toml
+
+          @"
+          fn main() {
+            tauri_build::build()
+          }
+          "@ | Out-File -Encoding utf8 src-tauri/build.rs
+
+          @"
+          #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+          fn main() {
+            tauri::Builder::default()
+              .run(tauri::generate_context!())
+              .expect("error while running tauri application");
+          }
+          "@ | Out-File -Encoding utf8 src-tauri/src/main.rs
+
+          @"
+          {
+            "productName": "Sakura Chat",
+            "version": "1.0.0",
+            "identifier": "com.sakurachat.app",
+            "build": {
+              "frontendDist": "$siteUrl"
+            },
+            "app": {
+              "windows": [
+                {
+                  "title": "Sakura Chat",
+                  "width": 1150,
+                  "height": 760
+                }
+              ]
+            },
+            "bundle": {
+              "active": false,
+              "icon": ["icons/icon.ico", "icons/icon.png"]
+            }
+          }
+          "@ | Out-File -Encoding utf8 src-tauri/tauri.conf.json
 
           npx tauri build --no-bundle
 
