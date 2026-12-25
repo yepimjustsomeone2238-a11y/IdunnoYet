@@ -80,8 +80,11 @@ document.getElementById('send-code-btn').onclick = async () => {
           })
         });
 
-        if (!res.ok) throw new Error('Не удалось отправить письмо. Проверьте ключи EmailJS.');
-        notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');
+                if (!res.ok) {
+          const errText = await res.text();
+          throw new Error('EmailJS: ' + errText);
+        }
+
       }
 
       document.getElementById('step-contact').style.display = 'none';
