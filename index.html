@@ -6,28 +6,14 @@
   <title>Мой мессенджер</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png" type="image/png">
-  <style>
-    body { font-family: sans-serif; margin: 0; background: #f0f2f5; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 500px; background: white; height: 100vh; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
-    .header { background: #1a73e8; color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
-    #auth-box { padding: 20px; display: flex; flex-direction: column; gap: 10px; margin-top: 50px; }
-    #chat-box { display: none; flex-direction: column; height: 100%; overflow: hidden; }
-    #messages { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .msg { background: #e4e6eb; padding: 8px 12px; border-radius: 12px; max-width: 80%; word-wrap: break-word; }
-    .msg.mine { background: #1a73e8; color: white; align-self: flex-end; }
-    .msg small { display: block; font-size: 10px; opacity: 0.7; margin-bottom: 2px; }
-    .input-area { display: flex; padding: 10px; border-top: 1px solid #ddd; gap: 8px; }
-    input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
-    button { padding: 10px 16px; border: none; border-radius: 20px; background: #1a73e8; color: white; cursor: pointer; font-weight: bold; }
-    button:hover { background: #1557b0; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="container">
   <div class="header">
     <span>⚡ Чат</span>
-    <button id="logout-btn" style="display:none; background:#d93025; padding: 6px 12px; font-size: 12px;">Выйти</button>
+    <button id="logout-btn" class="btn-logout">Выйти</button>
   </div>
 
   <!-- Окно входа и регистрации -->
@@ -36,8 +22,8 @@
     <input type="email" id="email" placeholder="Email (например, user@mail.com)">
     <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
     <button id="login-btn">Войти</button>
-    <button id="reg-btn" style="background: #34a853;">Создать аккаунт</button>
-    <p id="auth-error" style="color: red; font-size: 14px;"></p>
+    <button id="reg-btn" class="btn-green">Создать аккаунт</button>
+    <p id="auth-error" class="error-text"></p>
   </div>
 
   <!-- Окно самого чата -->
@@ -50,100 +36,6 @@
   </div>
 </div>
 
-<script type="module">
-  import { initializeApp } from "https://gstatic.com";
-  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
-  import { getDatabase, ref, push, onChildAdded } from "https://gstatic.com";
-
-  // ВСТАВЬ СВОИ ДАННЫЕ ИЗ FIREBASE СЮДА:
-  const firebaseConfig = {
-    apiKey: "ТВОЙ_API_KEY",
-    authDomain: "ТВОЙ_https://firebaseapp.com",
-    databaseURL: "https://ТВОЙ_https://firebaseio.com",
-    projectId: "ТВОЙ_ПРОЕКТ",
-    storageBucket: "ТВОЙ_https://appspot.com",
-    messagingSenderId: "123456789",
-    appId: "1:123456789:web:abcdef"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getDatabase(app);
-
-  const authBox = document.getElementById('auth-box');
-  const chatBox = document.getElementById('chat-box');
-  const logoutBtn = document.getElementById('logout-btn');
-  const errorText = document.getElementById('auth-error');
-  const messagesDiv = document.getElementById('messages');
-
-  // Регистрация
-  document.getElementById('reg-btn').onclick = () => {
-    const email = document.getElementById('email').value;
-    const pass = document.getElementById('password').value;
-    createUserWithEmailAndPassword(auth, email, pass)
-      .catch(err => errorText.textContent = err.message);
-  };
-
-  // Вход
-  document.getElementById('login-btn').onclick = () => {
-    const email = document.getElementById('email').value;
-    const pass = document.getElementById('password').value;
-    signInWithEmailAndPassword(auth, email, pass)
-      .catch(err => errorText.textContent = err.message);
-  };
-
-  // Выход
-  logoutBtn.onclick = () => signOut(auth);
-
-  // Проверка авторизации
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      authBox.style.display = 'none';
-      chatBox.style.display = 'flex';
-      logoutBtn.style.display = 'block';
-    } else {
-      authBox.style.display = 'flex';
-      chatBox.style.display = 'none';
-      logoutBtn.style.display = 'none';
-    }
-  });
-
-  // Отправка сообщения
-  const sendMessage = () => {
-    const input = document.getElementById('msg-input');
-    const text = input.value.trim();
-    if (!text || !auth.currentUser) return;
-
-    push(ref(db, 'messages'), {
-      sender: auth.currentUser.email.split('@')[0],
-      uid: auth.currentUser.uid,
-      text: text,
-      time: Date.now()
-    });
-    input.value = '';
-  };
-
-  document.getElementById('send-btn').onclick = sendMessage;
-  document.getElementById('msg-input').onkeypress = (e) => {
-    if (e.key === 'Enter') sendMessage();
-  };
-
-  // Получение сообщений
-  onChildAdded(ref(db, 'messages'), (snapshot) => {
-    const data = snapshot.val();
-    const div = document.createElement('div');
-    const isMine = auth.currentUser && data.uid === auth.currentUser.uid;
-    
-    div.className = 'msg' + (isMine ? ' mine' : '');
-    div.innerHTML = `<small>${data.sender}</small>${data.text}`;
-    messagesDiv.appendChild(div);
-    messagesDiv.scrollTop = messagesDiv.scrollHeight;
-  });
-
-  // Регистрация Service Worker
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
-  }
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
