@@ -51,13 +51,15 @@
       <button id="back-to-contact" class="btn-link">← Изменить почту или номер</button>
     </div>
 
-    <!-- Шаг 3: Создание профиля (только для новых пользователей) -->
+    <!-- Шаг 3: Создание профиля (обязательный @username, ник и ФИО необязательны) -->
     <div id="step-profile" class="col-gap" style="display:none;">
-      <input type="text" id="reg-nick" placeholder="Ваше имя *">
       <div class="at-input-wrap">
         <span class="at-prefix">@</span>
-        <input type="text" id="reg-username" placeholder="username (необязательно)">
+        <input type="text" id="reg-username" placeholder="Уникальный username (обязательно) *">
       </div>
+      <input type="text" id="reg-nick" placeholder="Отображаемый никнейм (необязательно)">
+      <input type="text" id="reg-fullname" placeholder="Имя и фамилия для безопасности (необязательно)">
+      <p class="hint-text">Если никнейм не указан, автоматически установится ваш @username</p>
       <button id="finish-reg-btn" class="btn-primary">Начать общение 🌸</button>
     </div>
   </div>

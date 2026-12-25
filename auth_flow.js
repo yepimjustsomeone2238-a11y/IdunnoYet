@@ -16,11 +16,9 @@ const firebaseConfig = {
   measurementId: "G-W1ZDBBJW7N"
 };
 
-// ВСТАВЬ СВОИ КЛЮЧИ ИЗ EMAILJS (бесплатно на emailjs.com):
 const EMAILJS_SERVICE = "service_g9bmpsg";
 const EMAILJS_TEMPLATE = "template_8v2wi5f";
 const EMAILJS_KEY = "6B9RuA9WXlg2szR34";
-
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
@@ -52,10 +50,17 @@ let signedInUser = null;
 
 const modeEmail = document.getElementById('mode-email');
 const modePhone = document.getElementById('mode-phone');
-modeEmail.onclick = () => { channel = 'email'; modeEmail.classList.add('active'); modePhone.classList.remove('active'); document.getElementById('email-block').style.display = 'flex'; document.getElementById('phone-block').style.display = 'none'; };
-modePhone.onclick = () => { channel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active'); document.getElementById('phone-block').style.display = 'flex'; document.getElementById('email-block').style.display = 'none'; };
+modeEmail.onclick = () => {
+  channel = 'email'; modeEmail.classList.add('active'); modePhone.classList.remove('active');
+  document.getElementById('email-block').style.display = 'flex';
+  document.getElementById('phone-block').style.display = 'none';
+};
+modePhone.onclick = () => {
+  channel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active');
+  document.getElementById('phone-block').style.display = 'flex';
+  document.getElementById('email-block').style.display = 'none';
+};
 
-// Шаг 1 -> Отправка 6-значного кода
 const sendBtn = document.getElementById('send-code-btn');
 sendBtn.onclick = async () => {
   sendBtn.disabled = true;
@@ -68,23 +73,18 @@ sendBtn.onclick = async () => {
       pendingEmail = email;
       generatedEmailCode = Math.floor(100000 + Math.random() * 900000).toString();
 
-      if (EMAILJS_KEY.startsWith('ВСТАВЬ')) {
-        notify('Тестовый режим', `Ваш код: ${generatedEmailCode} (впишите ключи EmailJS)`, 'info');
-      } else {
-        const res = await fetch('https://' + ['api', 'emailjs', 'com'].join('.') + '/api/v1.0/email/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            service_id: EMAILJS_SERVICE,
-            template_id: EMAILJS_TEMPLATE,
-            user_id: EMAILJS_KEY,
-            template_params: { email: email, passcode: generatedEmailCode, time: '15 минут' }
-          })
-        });
-        if (!res.ok) throw new Error('EmailJS: ' + await res.text());
-        notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');
-      }
-
+      const res = await fetch('https://' + ['api', 'emailjs', 'com'].join('.') + '/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: EMAILJS_SERVICE,
+          template_id: EMAILJS_TEMPLATE,
+          user_id: EMAILJS_KEY,
+          template_params: { email: email, passcode: generatedEmailCode, time: '15 минут' }
+        })
+      });
+      if (!res.ok) throw new Error('EmailJS: ' + await res.text());
+      notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');
       document.getElementById('step-contact').style.display = 'none';
       document.getElementById('step-code').style.display = 'flex';
       document.getElementById('step-title').textContent = email;
@@ -109,7 +109,6 @@ sendBtn.onclick = async () => {
   }
 };
 
-
 document.getElementById('back-to-contact').onclick = () => {
   document.getElementById('step-code').style.display = 'none';
   document.getElementById('step-contact').style.display = 'flex';
@@ -117,7 +116,6 @@ document.getElementById('back-to-contact').onclick = () => {
   document.getElementById('step-desc').textContent = 'Укажите почту или телефон для получения кода';
 };
 
-// Шаг 2 -> Проверка 6-значного кода и вход без пароля
 document.getElementById('confirm-code-btn').onclick = async () => {
   const code = document.getElementById('verify-code-input').value.trim();
   if (code.length < 6) return notify('Введите код', 'Укажите 6 цифр.', 'error');
@@ -125,7 +123,6 @@ document.getElementById('confirm-code-btn').onclick = async () => {
   try {
     if (channel === 'email') {
       if (code !== generatedEmailCode) return notify('Неверный код', 'Проверьте цифры из письма и попробуйте снова.', 'error');
-      // Автоматический вход / регистрация в Firebase по проверенному email
       const autoPass = 'Sakura_' + btoa(pendingEmail).slice(0, 14) + '_2026!';
       let cred;
       try {
@@ -146,33 +143,47 @@ document.getElementById('confirm-code-btn').onclick = async () => {
 async function checkExistingProfile(user) {
   signedInUser = user;
   const snap = await dbMod.get(dbMod.ref(db, 'users/' + user.uid));
-  if (snap.exists() && snap.val().name) {
+  if (snap.exists() && snap.val().username) {
     window.location.href = 'p1.html';
   } else {
     document.getElementById('step-contact').style.display = 'none';
     document.getElementById('step-code').style.display = 'none';
     document.getElementById('step-profile').style.display = 'flex';
     document.getElementById('step-title').textContent = 'Ваш профиль';
-    document.getElementById('step-desc').textContent = 'Укажите имя для общения в Sakura Chat';
+    document.getElementById('step-desc').textContent = 'Выберите уникальный @username для общения';
   }
 }
 
 document.getElementById('finish-reg-btn').onclick = async () => {
   if (!signedInUser) return;
-  const name = document.getElementById('reg-nick').value.trim();
   const cleanUser = document.getElementById('reg-username').value.trim().replace(/^@+/, '').toLowerCase();
-  if (!name) return notify('Укажите имя', 'Введите ваше имя.', 'error');
+  const customNick = document.getElementById('reg-nick').value.trim();
+  const fullName = document.getElementById('reg-fullname')?.value.trim() || '';
 
-  if (cleanUser) {
-    if (!/^[a-z0-9_]{3,20}$/.test(cleanUser)) return notify('Неверный @username', 'Латиница, цифры и _ (3–20 символов).', 'error');
-    const uSnap = await dbMod.get(dbMod.ref(db, 'usernames/' + cleanUser));
-    if (uSnap.exists() && uSnap.val() !== signedInUser.uid) return notify('Имя занято', `Юзернейм @${cleanUser} уже занят.`, 'error');
-    await dbMod.set(dbMod.ref(db, 'usernames/' + cleanUser), signedInUser.uid);
+  if (!cleanUser) return notify('Укажите @username', 'Уникальный @username обязателен для создания аккаунта.', 'error');
+  if (!/^[a-z0-9_]{3,20}$/.test(cleanUser)) {
+    return notify('Неверный @username', 'Используйте от 3 до 20 символов: латинские буквы, цифры и _', 'error');
   }
 
+  const uSnap = await dbMod.get(dbMod.ref(db, 'usernames/' + cleanUser));
+  if (uSnap.exists() && uSnap.val() !== signedInUser.uid) {
+    return notify('Имя занято', `Юзернейм @${cleanUser} уже занят. Выберите другой.`, 'error');
+  }
+
+  const displayNick = customNick || cleanUser;
+
+  await dbMod.set(dbMod.ref(db, 'usernames/' + cleanUser), signedInUser.uid);
   await dbMod.set(dbMod.ref(db, 'users/' + signedInUser.uid), {
-    uid: signedInUser.uid, name, username: cleanUser,
-    phone: signedInUser.phoneNumber || '', bio: '', privPhone: 'nobody', privDm: 'all', role: 'user', isPremium: false
+    uid: signedInUser.uid,
+    name: displayNick,
+    username: cleanUser,
+    fullName: fullName,
+    phone: signedInUser.phoneNumber || '',
+    bio: '',
+    privPhone: 'nobody',
+    privDm: 'all',
+    role: 'user',
+    isPremium: false
   });
   window.location.href = 'p1.html';
 };
