@@ -56,20 +56,46 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/><uses-permission android:name="android.permission.RECORD_AUDIO" \/><uses-permission android:name="android.permission.CAMERA" \/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' $MANIFEST
 
-      - name: Copy HD App Icon to Android
+      - name: Generate HD Atom Icon for Android
         run: |
           rm -rf android-app/android/app/src/main/res/mipmap-anydpi-v26
-          if [ -f icon.jpg ]; then
-            npm install --no-save jimp@0.22.12
-            node -e "const Jimp = require('jimp'); Jimp.read('icon.jpg').then(async img => {
-              const dirs = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
-              for (const d of dirs) {
-                await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher.png');
-                await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher_round.png');
+          rm -f android-app/android/app/src/main/res/drawable/ic_launcher_foreground.xml
+          npm install --no-save jimp@0.22.12
+          node -e "
+          const Jimp = require('jimp');
+          async function run() {
+            const size = 512;
+            const img = new Jimp(size, size, 0x1b2028ff);
+            const drawDot = (cx, cy, r, col) => {
+              for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
+                for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+                  if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && x >= 0 && y >= 0 && x < size && y < size) {
+                    img.setPixelColor(col, x, y);
+                  }
+                }
               }
-            });"
-          fi
+            };
+            for (let k = 0; k < 3; k++) {
+              const ang = (k * Math.PI) / 3;
+              const cos = Math.cos(ang), sin = Math.sin(ang);
+              for (let t = 0; t < Math.PI * 2; t += 0.005) {
+                const ex = 175 * Math.cos(t), ey = 66 * Math.sin(t);
+                drawDot(256 + ex * cos - ey * sin, 256 + ex * sin + ey * cos, 8, 0xffffffff);
+              }
+            }
+            drawDot(256, 256, 26, 0xffffffff);
+            drawDot(256, 81, 19, 0x82d2ffff);
+            drawDot(104, 344, 19, 0x82d2ffff);
+            drawDot(408, 344, 19, 0x82d2ffff);
 
+            const dirs = ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi'];
+            for (const d of dirs) {
+              await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher.png');
+              await img.clone().resize(192, 192).writeAsync('android-app/android/app/src/main/res/' + d + '/ic_launcher_round.png');
+            }
+          }
+          run();
+          "
 
       - name: Build Debug APK
         working-directory: android-app/android
