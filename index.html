@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sakura Chat — Вход</title>
+  <title>Sakura Chat</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.jpg" type="image/jpeg">
   <link rel="stylesheet" href="style.css">
@@ -12,50 +12,58 @@
 
 <div class="auth-wrapper">
   <div class="auth-card">
-    <div class="auth-top">
-      <span class="logo">🌸 Sakura Chat</span>
-      <select id="quick-wp-select" title="Выбрать фон"></select>
+    <div style="text-align:center;">
+      <div style="font-size:48px; margin-bottom:6px;">🌸</div>
+      <h2 id="step-title">Sakura Chat</h2>
+      <p id="step-desc" class="hint-text" style="margin-top:4px;">Укажите номер телефона или почту для входа</p>
     </div>
 
-    <div class="tabs">
-      <button id="mode-email" class="tab active">📧 По почте</button>
-      <button id="mode-phone" class="tab">📱 По телефону</button>
+    <!-- Шаг 1: Выбор способа и ввод контакта -->
+    <div id="step-contact" class="col-gap">
+      <div class="tabs">
+        <button id="mode-phone" class="tab active">📱 Телефон</button>
+        <button id="mode-email" class="tab">📧 Почта</button>
+      </div>
+
+      <div id="phone-block" class="row-gap">
+        <select id="country-code" style="width:115px;">
+          <option value="+380">🇺🇦 +380</option>
+          <option value="+48">🇵🇱 +48</option>
+          <option value="+49">🇩🇪 +49</option>
+          <option value="+1">🇺🇸 +1</option>
+          <option value="+44">🇬🇧 +44</option>
+        </select>
+        <input type="tel" id="auth-phone" placeholder="98 123 45 67" style="flex:1;">
+      </div>
+
+      <div id="email-block" class="col-gap" style="display:none;">
+        <input type="email" id="auth-email" placeholder="name@example.com">
+      </div>
+
+      <div id="recaptcha-container"></div>
+      <button id="send-code-btn" class="btn-primary">Далее ➔</button>
     </div>
 
-    <div class="tabs">
-      <button id="tab-login" class="tab active">Вход</button>
-      <button id="tab-reg" class="tab">Регистрация</button>
+    <!-- Шаг 2: Ввод SMS-кода -->
+    <div id="step-code" class="col-gap" style="display:none;">
+      <input type="text" id="sms-code" maxlength="6" placeholder="Код из SMS (6 цифр)" style="text-align:center; font-size:20px; letter-spacing:4px;">
+      <button id="verify-sms-btn" class="btn-primary">Подтвердить</button>
+      <button id="back-to-contact" class="btn-link">← Изменить номер или способ входа</button>
     </div>
 
-    <div id="reg-fields" style="display:none;" class="col-gap">
-      <input type="text" id="reg-nick" placeholder="Отображаемое имя *">
+    <!-- Шаг 3: Заполнение имени и @username (если новый аккаунт) -->
+    <div id="step-profile" class="col-gap" style="display:none;">
+      <input type="text" id="reg-nick" placeholder="Имя *">
       <div class="at-input-wrap">
         <span class="at-prefix">@</span>
-        <input type="text" id="reg-username" placeholder="username (только латиница) *">
+        <input type="text" id="reg-username" placeholder="username (необязательно)">
       </div>
-      <p class="hint-text">Уникальный @username без учёта регистра (3–20 символов)</p>
+      <button id="finish-reg-btn" class="btn-primary">Начать общение 🌸</button>
     </div>
-
-    <div id="email-block" class="col-gap">
-      <input type="email" id="auth-email" placeholder="Введите электронную почту *">
-    </div>
-
-    <div id="phone-block" class="col-gap" style="display:none;">
-      <input type="tel" id="auth-phone" placeholder="+380XXXXXXXXX *">
-      <div id="recaptcha-container"></div>
-    </div>
-
-    <div id="sms-code-block" class="col-gap" style="display:none;">
-      <input type="text" id="sms-code" placeholder="Введите 6-значный код из SMS *">
-      <button id="verify-sms-btn" class="btn-primary">Подтвердить код</button>
-    </div>
-
-    <button id="submit-auth" class="btn-primary">Получить код / ссылку для входа</button>
-    <p id="auth-hint" class="hint-text" style="text-align:center;">Пароль не нужен — вход подтверждается через почту, SMS или чат 🌸 Sakura</p>
   </div>
 </div>
 
 <div id="toast-container" class="toast-container"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="auth_flow.js"></script>
 </body>
 </html>
