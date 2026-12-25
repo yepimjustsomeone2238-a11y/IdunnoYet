@@ -1,15 +1,17 @@
 {
-  "name": "Моё приложение",
-  "short_name": "Приложение",
+  "name": "Sakura Chat",
+  "short_name": "Sakura",
+  "description": "Современный мессенджер с живыми обоями сакуры",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#000000",
+  "background_color": "#ffdde1",
+  "theme_color": "#e75480",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "icon.jpg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/jpeg",
+      "purpose": "any maskable"
     }
   ]
 }
