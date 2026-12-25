@@ -1,4 +1,4 @@
-name: Build Sakura Chat EXE
+name: Build Sakura Chat Installer
 
 on:
   push:
@@ -20,16 +20,17 @@ jobs:
         with:
           node-version: 20
 
-      - name: Create Electron wrapper
+      - name: Create Electron Installer
         run: |
           mkdir app-build
+          mkdir app-build/build
           if (Test-Path icon.jpg) { Copy-Item icon.jpg app-build/icon.jpg }
           cd app-build
           npm init -y
           npm pkg set name="sakura-chat" productName="Sakura Chat" version="1.0.0" main="main.js"
           npm install --save-dev electron electron-builder jimp@0.22.12 png-to-ico@2.1.8
 
-          node -e "const Jimp = require('jimp'); const pngToIco = require('png-to-ico'); Jimp.read('icon.jpg').then(i => i.resize(256, 256).writeAsync('icon.png')).then(() => pngToIco('icon.png')).then(buf => require('fs').writeFileSync('icon.ico', buf));"
+          node -e "const Jimp = require('jimp'); const pngToIco = require('png-to-ico'); Jimp.read('icon.jpg').then(i => i.resize(256, 256).writeAsync('build/icon.png')).then(() => pngToIco('build/icon.png')).then(buf => require('fs').writeFileSync('build/icon.ico', buf));"
 
           @"
           const { app, BrowserWindow } = require('electron');
@@ -39,7 +40,7 @@ jobs:
               width: 1150,
               height: 760,
               title: 'Sakura Chat',
-              icon: __dirname + '/icon.ico',
+              icon: __dirname + '/build/icon.ico',
               autoHideMenuBar: true,
               webPreferences: {
                 nodeIntegration: false,
@@ -52,13 +53,13 @@ jobs:
           app.on('window-all-closed', () => app.quit());
           "@ | Out-File -Encoding utf8 main.js
 
-      - name: Build single portable EXE
+      - name: Build Windows NSIS Installer
         working-directory: app-build
-        run: npx electron-builder --win portable --config.win.icon=icon.ico --config.win.target=portable --config.portable.artifactName="SakuraChat.exe"
+        run: npx electron-builder --win nsis --config.nsis.oneClick=false --config.nsis.allowToChangeInstallationDirectory=true --config.nsis.createDesktopShortcut=true --config.nsis.createStartMenuShortcut=true --config.nsis.artifactName="SakuraChat-Setup.exe"
 
-      - name: Upload EXE to GitHub Releases
+      - name: Upload Installer to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-exe
-          name: Sakura Chat (Windows)
-          files: app-build/dist/SakuraChat.exe
+          name: Sakura Chat (Windows Installer)
+          files: app-build/dist/SakuraChat-Setup.exe
