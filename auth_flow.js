@@ -56,20 +56,22 @@ modeEmail.onclick = () => { channel = 'email'; modeEmail.classList.add('active')
 modePhone.onclick = () => { channel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active'); document.getElementById('phone-block').style.display = 'flex'; document.getElementById('email-block').style.display = 'none'; };
 
 // Шаг 1 -> Отправка 6-значного кода
-document.getElementById('send-code-btn').onclick = async () => {
+const sendBtn = document.getElementById('send-code-btn');
+sendBtn.onclick = async () => {
+  sendBtn.disabled = true;
+  sendBtn.textContent = 'Отправка...';
   try {
     if (channel === 'email') {
       const email = document.getElementById('auth-email').value.trim().toLowerCase();
-      if (!email || !email.includes('@')) return notify('Неверная почта', 'Введите корректный email.', 'error');
+      if (!email || !email.includes('@')) throw new Error('Введите корректный email.');
 
       pendingEmail = email;
       generatedEmailCode = Math.floor(100000 + Math.random() * 900000).toString();
 
       if (EMAILJS_KEY.startsWith('ВСТАВЬ')) {
-        // Резервный показ кода, пока не вписаны ключи EmailJS
-        notify('Тестовый режим почты', `Ваш код: ${generatedEmailCode} (впишите ключи EmailJS для отправки на email)`, 'info');
+        notify('Тестовый режим', `Ваш код: ${generatedEmailCode} (впишите ключи EmailJS)`, 'info');
       } else {
-                const res = await fetch('https://' + ['api', 'emailjs', 'com'].join('.') + '/api/v1.0/email/send', {
+        const res = await fetch('https://' + ['api', 'emailjs', 'com'].join('.') + '/api/v1.0/email/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -79,12 +81,8 @@ document.getElementById('send-code-btn').onclick = async () => {
             template_params: { email: email, passcode: generatedEmailCode, time: '15 минут' }
           })
         });
-
-                if (!res.ok) {
-          const errText = await res.text();
-          throw new Error('EmailJS: ' + errText);
-        }
-
+        if (!res.ok) throw new Error('EmailJS: ' + await res.text());
+        notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');
       }
 
       document.getElementById('step-contact').style.display = 'none';
@@ -93,7 +91,7 @@ document.getElementById('send-code-btn').onclick = async () => {
       document.getElementById('step-desc').textContent = 'Введите 6-значный код из письма';
     } else {
       const fullPhone = formatPhoneE164(document.getElementById('country-code').value, document.getElementById('auth-phone').value);
-      if (fullPhone.length < 11) return notify('Неверный номер', 'Введите номер полностью.', 'error');
+      if (fullPhone.length < 11) throw new Error('Введите номер телефона полностью.');
       if (!window.recaptchaVerifier) {
         window.recaptchaVerifier = new authMod.RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
       }
@@ -105,8 +103,12 @@ document.getElementById('send-code-btn').onclick = async () => {
     }
   } catch (e) {
     notify('Ошибка', e.message, 'error');
+  } finally {
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Получить код ➔';
   }
 };
+
 
 document.getElementById('back-to-contact').onclick = () => {
   document.getElementById('step-code').style.display = 'none';
