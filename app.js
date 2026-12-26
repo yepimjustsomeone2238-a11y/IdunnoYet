@@ -154,7 +154,6 @@ function maskEmail(email) {
   const [name, domain] = email.split('@');
   return name.slice(0, 2) + '••••@' + domain;
 }
-
 async function initMessenger(user) {
   let currentChatId = 'global';
   let activePeerUid = null;
@@ -265,6 +264,7 @@ async function initMessenger(user) {
       chatList.appendChild(div);
     });
   });
+
   chatList.querySelector('[data-chat="saved"]').onclick = (e) => switchChat('saved', '🔖 Избранное', 'личные заметки и сохранённые сообщения', e.currentTarget, null);
   chatList.querySelector('[data-chat="sakura_bot"]').onclick = (e) => switchChat('sakura_bot', '🌸 Sakura ✔', 'официальные уведомления и поддержка', e.currentTarget, null);
   chatList.querySelector('[data-chat="sakura_ai"]').onclick = (e) => switchChat('sakura_ai', '✨ Sakura AI', 'умный помощник по приложению', e.currentTarget, null);
@@ -302,7 +302,6 @@ async function initMessenger(user) {
     } else { inputBar.style.display = 'flex'; roBar.style.display = 'none'; }
     loadMessages(chatId);
   }
-
   const messagesDiv = document.getElementById('messages');
   const replyBar = document.getElementById('reply-bar');
   function cancelReplyEdit() { replyContext = null; editMsgKey = null; replyBar.style.display = 'none'; }
@@ -310,7 +309,6 @@ async function initMessenger(user) {
 
   function formatTelegramText(raw) {
     if (!raw) return '';
-    // Если это уже HTML-вложение (фото, аудио, видеокружок, файл) — не экранируем теги
     if (/^<(img|video|audio|div)\b/i.test(raw) || raw.startsWith('🎤 Голосовое') || raw.startsWith('📄 Файл:')) {
       return raw;
     }
@@ -320,20 +318,16 @@ async function initMessenger(user) {
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\*([^*]+)\*/g, '<i>$1</i>')
       .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-      .replace(/\|\|([^|]+)\|\|/g, '<span class="tg-spoiler" onclick="this.classList.toggle(\'open\')" title="Нажмите, чтобы показать" style="background:rgba(128,128,128,0.45);color:transparent;border-radius:6px;padding:0 5px;cursor:pointer;transition:0.2s;">$1</span>')
+      .replace(/\|\|([^|]+)\|\|/g, '<span class="tg-spoiler" onclick="this.classList.toggle(\'open\')" title="Показать" style="background:rgba(128,128,128,0.45);color:transparent;border-radius:6px;padding:0 5px;cursor:pointer;transition:0.2s;">$1</span>')
       .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">$1</a>');
     return s.replace(/\n/g, '<br>');
   }
 
-  // Стрелка вверх в пустом поле ввода — редактирование последнего своего сообщения (как в Telegram)
   document.getElementById('msg-input').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' && !e.target.value.trim()) {
       const myMsgs = Array.from(messagesDiv.querySelectorAll('.msg.mine[data-key]'));
       const last = myMsgs[myMsgs.length - 1];
-      if (last) {
-        e.preventDefault();
-        last.querySelector('.act-edit')?.click();
-      }
+      if (last) { e.preventDefault(); last.querySelector('.act-edit')?.click(); }
     }
   });
 
@@ -364,13 +358,11 @@ async function initMessenger(user) {
         div.style.fontSize = 'var(--msg-font, 15px)';
 
         const quoteHtml = m.replyTo ? `<div class="reply-quote"><b>${m.replyTo.sender}:</b> ${formatTelegramText(m.replyTo.text)}</div>` : '';
-        const actsHtml = `<span class="msg-actions"><span class="msg-act act-pin" title="Закрепить">📌</span><span class="msg-act act-reply" title="Ответить">↩️</span>${isMine ? '<span class="msg-act act-edit" title="Изменить">✏️</span>' : ''}${(isMine || myProfile.role === 'admin') ? '<span class="msg-act act-del" title="Удалить">🗑</span>' : ''}</span>`;
+        const actsHtml = `<span class="msg-actions"><span class="msg-act act-pin" title="Закрепить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span><span class="msg-act act-reply" title="Ответить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>${isMine ? '<span class="msg-act act-edit" title="Изменить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>' : ''}${(isMine || myProfile.role === 'admin') ? '<span class="msg-act act-del" title="Удалить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>' : ''}</span>`;
 
         const reacts = m.reactions || {};
         const emojis = ['🌸', '❤️', '👍', '😂', '🔥', '😮'];
-        // Всплывающая капсула при наведении
         const hoverPickerHtml = `<div class="reactions-row">${emojis.map(em => `<button class="react-pill" data-em="${em}">${em}</button>`).join('')}</div>`;
-        // Уже поставленные реакции под текстом
         const activeReacts = emojis.filter(em => reacts[em] && Object.keys(reacts[em]).length > 0);
         const chosenHtml = activeReacts.length
           ? `<div class="msg-chosen-reacts">${activeReacts.map(em => {
@@ -404,7 +396,6 @@ async function initMessenger(user) {
   }
   loadMessages('global');
 
-
   const sendMessage = async () => {
     const input = document.getElementById('msg-input');
     const text = input.value.trim();
@@ -428,6 +419,7 @@ async function initMessenger(user) {
   };
   document.getElementById('send-btn').onclick = sendMessage;
   document.getElementById('msg-input').onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
+
   const settingsModal = document.getElementById('settings-modal');
   let emailVisible = false;
   const wpGrid = document.getElementById('wp-grid');
