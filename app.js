@@ -308,6 +308,35 @@ async function initMessenger(user) {
   function cancelReplyEdit() { replyContext = null; editMsgKey = null; replyBar.style.display = 'none'; }
   document.getElementById('cancel-reply').onclick = cancelReplyEdit;
 
+  function formatTelegramText(raw) {
+    if (!raw) return '';
+    // Если это уже HTML-вложение (фото, аудио, видеокружок, файл) — не экранируем теги
+    if (/^<(img|video|audio|div)\b/i.test(raw) || raw.startsWith('🎤 Голосовое') || raw.startsWith('📄 Файл:')) {
+      return raw;
+    }
+    let s = raw
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.14);padding:2px 6px;border-radius:6px;font-family:monospace;font-size:0.9em;">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\*([^*]+)\*/g, '<i>$1</i>')
+      .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+      .replace(/\|\|([^|]+)\|\|/g, '<span class="tg-spoiler" onclick="this.classList.toggle(\'open\')" title="Нажмите, чтобы показать" style="background:rgba(128,128,128,0.45);color:transparent;border-radius:6px;padding:0 5px;cursor:pointer;transition:0.2s;">$1</span>')
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">$1</a>');
+    return s.replace(/\n/g, '<br>');
+  }
+
+  // Стрелка вверх в пустом поле ввода — редактирование последнего своего сообщения (как в Telegram)
+  document.getElementById('msg-input').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' && !e.target.value.trim()) {
+      const myMsgs = Array.from(messagesDiv.querySelectorAll('.msg.mine[data-key]'));
+      const last = myMsgs[myMsgs.length - 1];
+      if (last) {
+        e.preventDefault();
+        last.querySelector('.act-edit')?.click();
+      }
+    }
+  });
+
   function loadMessages(chatId) {
     if (unsubMessages) unsubMessages();
     if (unsubPin) unsubPin();
@@ -331,23 +360,42 @@ async function initMessenger(user) {
         const senderName = m.uid === 'sakura_system' ? '🌸 Sakura ✔' : (m.uid === 'sakura_ai' ? '✨ Sakura AI' : ((uInfo.name || m.sender || 'Участник') + (uInfo.isPremium ? ' ⭐' : '')));
         const div = document.createElement('div');
         div.className = 'msg' + (isMine ? ' mine' : '');
+        div.dataset.key = key;
         div.style.fontSize = 'var(--msg-font, 15px)';
 
-        const quoteHtml = m.replyTo ? `<div class="reply-quote"><b>${m.replyTo.sender}:</b> ${m.replyTo.text}</div>` : '';
+        const quoteHtml = m.replyTo ? `<div class="reply-quote"><b>${m.replyTo.sender}:</b> ${formatTelegramText(m.replyTo.text)}</div>` : '';
         const actsHtml = `<span class="msg-actions"><span class="msg-act act-pin" title="Закрепить">📌</span><span class="msg-act act-reply" title="Ответить">↩️</span>${isMine ? '<span class="msg-act act-edit" title="Изменить">✏️</span>' : ''}${(isMine || myProfile.role === 'admin') ? '<span class="msg-act act-del" title="Удалить">🗑</span>' : ''}</span>`;
-        const reacts = m.reactions || {};
-        const emojis = ['🌸', '❤️', '👍', '😂', '🔥'];
-        const reactHtml = `<div class="reactions-row">${emojis.map(em => { const uMap = reacts[em] || {}; const cnt = Object.keys(uMap).length; return `<button class="react-pill${uMap[user.uid] ? ' active' : ''}" data-em="${em}">${em}${cnt ? ' ' + cnt : ''}</button>`; }).join('')}</div>`;
 
-        div.innerHTML = `<div class="msg-top"><b class="sender-link">${senderName}</b><span>${m.edited ? 'изм. ' : ''}${showSec && m.timeFull ? m.timeFull : (m.time || '')}${actsHtml}</span></div>${quoteHtml}<div>${m.text}</div>${reactHtml}`;
+        const reacts = m.reactions || {};
+        const emojis = ['🌸', '❤️', '👍', '😂', '🔥', '😮'];
+        // Всплывающая капсула при наведении
+        const hoverPickerHtml = `<div class="reactions-row">${emojis.map(em => `<button class="react-pill" data-em="${em}">${em}</button>`).join('')}</div>`;
+        // Уже поставленные реакции под текстом
+        const activeReacts = emojis.filter(em => reacts[em] && Object.keys(reacts[em]).length > 0);
+        const chosenHtml = activeReacts.length
+          ? `<div class="msg-chosen-reacts">${activeReacts.map(em => {
+              const uMap = reacts[em] || {};
+              const cnt = Object.keys(uMap).length;
+              return `<button class="react-pill${uMap[user.uid] ? ' active' : ''}" data-em="${em}">${em} ${cnt}</button>`;
+            }).join('')}</div>`
+          : '';
+
+        div.innerHTML = `${hoverPickerHtml}<div class="msg-top"><b class="sender-link">${senderName}</b><span>${m.edited ? 'изм. ' : ''}${showSec && m.timeFull ? m.timeFull : (m.time || '')}${actsHtml}</span></div>${quoteHtml}<div>${formatTelegramText(m.text)}</div>${chosenHtml}`;
+
         div.querySelector('.sender-link').onclick = () => openUserCard(m.uid);
         div.querySelector('.act-pin').onclick = () => dbMod.set(dbMod.ref(db, pinPath), { sender: senderName, text: m.text });
         div.querySelector('.act-reply').onclick = () => { editMsgKey = null; replyContext = { sender: senderName, text: m.text }; document.getElementById('reply-bar-title').textContent = 'Ответ ' + senderName; document.getElementById('reply-bar-text').textContent = m.text; replyBar.style.display = 'flex'; };
         if (isMine) div.querySelector('.act-edit').onclick = () => { replyContext = null; editMsgKey = key; document.getElementById('reply-bar-title').textContent = 'Редактирование'; document.getElementById('reply-bar-text').textContent = m.text; document.getElementById('msg-input').value = m.text; replyBar.style.display = 'flex'; };
         const delBtn = div.querySelector('.act-del');
         if (delBtn) delBtn.onclick = () => dbMod.remove(dbMod.ref(db, path + '/' + key));
+
         div.querySelectorAll('.react-pill').forEach(btn => {
-          btn.onclick = () => { const em = btn.dataset.em; const rRef = dbMod.ref(db, `${path}/${key}/reactions/${em}/${user.uid}`); if (reacts[em] && reacts[em][user.uid]) dbMod.remove(rRef); else dbMod.set(rRef, true); };
+          btn.onclick = () => {
+            const em = btn.dataset.em;
+            const rRef = dbMod.ref(db, `${path}/${key}/reactions/${em}/${user.uid}`);
+            if (reacts[em] && reacts[em][user.uid]) dbMod.remove(rRef);
+            else dbMod.set(rRef, true);
+          };
         });
         messagesDiv.appendChild(div);
       });
@@ -355,6 +403,7 @@ async function initMessenger(user) {
     });
   }
   loadMessages('global');
+
 
   const sendMessage = async () => {
     const input = document.getElementById('msg-input');

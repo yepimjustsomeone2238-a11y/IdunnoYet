@@ -1,12 +1,8 @@
 /* Убираем кнопку выбора фона из шапки чата — она теперь только в настройках */
 #quick-wp-select { display: none !important; }
 
-/* Убираем старое окно и выпирающие полосы */
+/* Убираем старое окно */
 .tg-settings-window { display: none !important; }
-@media (max-width: 700px) {
-  .sidebar { width: 82px !important; }
-  .chat-info, .sidebar-header input, .folder-tabs { display: none !important; }
-}
 
 /* Центрирование окна настроек строго посередине экрана */
 #settings-modal {
