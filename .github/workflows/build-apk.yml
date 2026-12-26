@@ -35,9 +35,7 @@ jobs:
           mkdir www
           echo "<h1>Loading Sakura Chat...</h1>" > www/index.html
 
-          U_NAME="yepimjustsomeone2238-a11y"
-          REPO_NAME="IdunnoYet"
-          SITE_URL="https://${U_NAME}.github.io/${REPO_NAME}/"
+          SITE_URL="https://github.io"
 
           cat <<EOF > capacitor.config.json
           {
@@ -54,7 +52,36 @@ jobs:
           npx cap add android
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/><uses-permission android:name="android.permission.RECORD_AUDIO" \/><uses-permission android:name="android.permission.CAMERA" \/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' $MANIFEST
+          sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' $MANIFEST
+
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
+          cat <<EOF > "$MAIN_ACT"
+          package com.sakurachat.mobile;
+
+          import android.Manifest;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import androidx.core.app.ActivityCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  ActivityCompat.requestPermissions(this, new String[]{
+                      Manifest.permission.RECORD_AUDIO,
+                      Manifest.permission.CAMERA
+                  }, 101);
+                  this.bridge.getWebView().setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onPermissionRequest(final PermissionRequest request) {
+                          request.grant(request.getResources());
+                      }
+                  });
+              }
+          }
+          EOF
 
       - name: Generate HD Gradient Atom Icon for Android
         run: |
@@ -118,4 +145,5 @@ jobs:
         with:
           tag_name: latest-apk
           name: Sakura Chat (Android APK)
+          overwrite: true
           files: SakuraChat.apk

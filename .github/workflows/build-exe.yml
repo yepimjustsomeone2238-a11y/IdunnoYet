@@ -97,12 +97,12 @@ jobs:
           npm init -y
           npm install --save-dev @tauri-apps/cli@2
 
-          $siteUrl = 'https://' + (@('yepimjustsomeone2238-a11y', 'github', 'io') -join '.') + '/IdunnoYet/'
+          $siteUrl = 'https://github.io'
 
           @"
           [package]
           name = "sakura-chat"
-          version = "1.0.0"
+          version = "3.5.0"
           edition = "2021"
 
           [build-dependencies]
@@ -130,7 +130,7 @@ jobs:
           @"
           {
             "productName": "Sakura Chat",
-            "version": "1.0.0",
+            "version": "3.5.0",
             "identifier": "com.sakurachat.app",
             "build": {
               "frontendDist": "$siteUrl"
@@ -139,8 +139,10 @@ jobs:
               "windows": [
                 {
                   "title": "Sakura Chat",
-                  "width": 1280,
-                  "height": 800
+                  "width": 1220,
+                  "height": 800,
+                  "minWidth": 420,
+                  "minHeight": 620
                 }
               ]
             },
@@ -157,5 +159,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-exe
-          name: Sakura Chat (Portable ~5MB)
+          name: Sakura Chat Windows (Portable ~5MB)
+          overwrite: true
           files: tauri-app/src-tauri/target/release/sakura-chat.exe

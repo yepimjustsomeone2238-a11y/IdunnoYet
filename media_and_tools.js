@@ -44,7 +44,6 @@ function getActivePath(uid) {
   if (id.startsWith('grp_')) return 'group_messages/' + id.replace('grp_', '');
   return 'private_chats/' + id;
 }
-
 authMod.onAuthStateChanged(auth, (user) => {
   if (!user || !window.location.pathname.includes('p1.html')) return;
 
@@ -81,6 +80,7 @@ authMod.onAuthStateChanged(auth, (user) => {
   inputBar.insertBefore(clipBtn, msgInput);
   inputBar.insertBefore(smileBtn, sendBtn);
   inputBar.insertBefore(videoNoteBtn, sendBtn);
+
   const syncSendBtn = () => {
     const hasText = msgInput.value.trim().length > 0;
     sendBtn.innerHTML = hasText ? SVG.send : SVG.mic;
@@ -93,12 +93,14 @@ authMod.onAuthStateChanged(auth, (user) => {
     const text = msgInput.value.trim();
     if (!text) return;
     const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), { sender: myName, uid: user.uid, text, time: now });
+    const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
+      sender: myName, uid: user.uid, text, time: now, dateLabel, readBy: { [user.uid]: true }
+    });
     msgInput.value = '';
     syncSendBtn();
   };
 
-  // Горячие клавиши ПК
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       picker.style.display = 'none';
@@ -133,7 +135,57 @@ authMod.onAuthStateChanged(auth, (user) => {
       sendText();
     }
   });
-  // Прикрепление фото и файлов
+  function openImagePreviewModal(dataUrl) {
+    const ov = document.createElement('div');
+    ov.className = 'modal';
+    ov.style.display = 'flex';
+    ov.innerHTML = '<div class="modal-card" style="max-width:380px;"><div class="modal-header"><h3>Отправить фото</h3><button type="button" id="mc-img-cls" class="icon-btn">✕</button></div><img src="' + dataUrl + '" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#0e1621;"><input type="text" id="mc-img-caption" placeholder="Добавить подпись..."><button type="button" id="mc-img-send" class="btn-primary">🌸 Отправить</button></div>';
+    document.body.appendChild(ov);
+    const capInp = ov.querySelector('#mc-img-caption');
+    capInp.focus();
+    ov.querySelector('#mc-img-cls').onclick = () => ov.remove();
+    const doSend = async () => {
+      const cap = capInp.value.trim();
+      const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+      const html = '<img src="' + dataUrl + '" class="chat-sent-img" style="max-width:250px;border-radius:12px;cursor:zoom-in;display:block;margin-bottom:' + (cap ? '6px' : '0') + ';">' + (cap ? '<div>' + cap + '</div>' : '');
+      await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
+        sender: myName, uid: user.uid, text: html, time: now, dateLabel, readBy: { [user.uid]: true }
+      });
+      ov.remove();
+    };
+    ov.querySelector('#mc-img-send').onclick = doSend;
+    capInp.onkeydown = (e) => { if (e.key === 'Enter') doSend(); };
+  }
+
+  function processImageFile(file) {
+    const r = new FileReader();
+    r.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 720 / img.width);
+        const c = document.createElement('canvas');
+        c.width = img.width * scale; c.height = img.height * scale;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        openImagePreviewModal(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = ev.target.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  msgInput.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) processImageFile(file);
+        break;
+      }
+    }
+  });
+
   const fileInp = document.createElement('input');
   fileInp.type = 'file'; fileInp.style.display = 'none';
   document.body.appendChild(fileInp);
@@ -142,26 +194,13 @@ authMod.onAuthStateChanged(auth, (user) => {
   fileInp.onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     if (file.type.startsWith('image/')) {
-      const r = new FileReader();
-      r.onload = (ev) => {
-        const img = new Image();
-        img.onload = async () => {
-          const scale = Math.min(1, 640 / img.width);
-          const c = document.createElement('canvas');
-          c.width = img.width * scale; c.height = img.height * scale;
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          const html = '<img src="' + c.toDataURL('image/jpeg', 0.8) + '" class="chat-sent-img" style="max-width:240px;border-radius:12px;cursor:zoom-in;display:block;margin-top:4px;">';
-          await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), { sender: myName, uid: user.uid, text: html, time: now });
-        };
-        img.src = ev.target.result;
-      };
-      r.readAsDataURL(file);
+      processImageFile(file);
     } else {
+      const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
       const kb = Math.max(1, Math.round(file.size / 1024));
       dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
-        sender: myName, uid: user.uid, text: '📄 Файл: <b>' + file.name + '</b> (' + kb + ' КБ)', time: now
+        sender: myName, uid: user.uid, text: '📄 Файл: <b>' + file.name + '</b> (' + kb + ' КБ)', time: now, readBy: { [user.uid]: true }
       });
     }
     fileInp.value = '';
@@ -180,7 +219,6 @@ authMod.onAuthStateChanged(auth, (user) => {
     }
   });
 
-  // Пикер эмодзи
   const picker = document.createElement('div');
   picker.className = 'mc-picker';
   const emGrid = document.createElement('div');
@@ -199,7 +237,6 @@ authMod.onAuthStateChanged(auth, (user) => {
     picker.style.display = picker.style.display === 'flex' ? 'none' : 'flex';
   };
   document.addEventListener('click', (e) => { if (!picker.contains(e.target) && e.target !== smileBtn) picker.style.display = 'none'; });
-  // Голосовые и видеокружочки
   let recorder = null, mediaChunks = [], recTimer = null, recSec = 0, recMode = 'audio';
   const recBar = document.createElement('div');
   recBar.className = 'mc-rec-bar';
@@ -226,7 +263,9 @@ authMod.onAuthStateChanged(auth, (user) => {
           const html = recMode === 'video'
             ? '<video src="' + reader.result + '" controls playsinline style="width:190px;height:190px;border-radius:50%;object-fit:cover;border:3px solid var(--sk-accent,#e75480);display:block;margin-top:4px;"></video>'
             : '🎤 Голосовое (' + recSec + ' сек)<br><audio controls src="' + reader.result + '" class="sk-voice-audio"></audio>';
-          await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), { sender: myName, uid: user.uid, text: html, time: now });
+          await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
+            sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
+          });
         };
         reader.readAsDataURL(blob);
       };
@@ -275,7 +314,6 @@ authMod.onAuthStateChanged(auth, (user) => {
     startMediaRecord('audio');
   };
 
-  // Поиск в чате и звонок
   document.addEventListener('click', (e) => {
     if (e.target.closest('#hdr-msg-search')) {
       const existing = document.getElementById('inline-chat-search');
@@ -296,52 +334,180 @@ authMod.onAuthStateChanged(auth, (user) => {
       bar.querySelector('#inline-search-cls').onclick = () => { bar.remove(); document.querySelectorAll('#messages .msg').forEach(m => m.style.display = ''); };
     }
     if (e.target.closest('#hdr-voice-call')) openCallModal(document.getElementById('current-chat-title')?.textContent || 'Собеседник');
-    if (e.target.closest('#hdr-chat-more')) document.getElementById('chat-header-info')?.click();
+  });
+  let ringInterval = null;
+  function startRingtone() {
+    stopRingtone();
+    const beep = () => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 520;
+        g.gain.setValueAtTime(0.12, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.45);
+      } catch {}
+    };
+    beep();
+    ringInterval = setInterval(beep, 1600);
+  }
+  function stopRingtone() {
+    if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
+  }
+
+  dbMod.onValue(dbMod.ref(db, 'calls/' + user.uid), (snap) => {
+    const call = snap.val();
+    const existingIncoming = document.getElementById('sk-incoming-call');
+    if (!call || call.status !== 'ringing') {
+      if (existingIncoming) { stopRingtone(); existingIncoming.remove(); }
+      return;
+    }
+    if (existingIncoming || document.getElementById('sk-call-modal')) return;
+
+    startRingtone();
+    const box = document.createElement('div');
+    box.id = 'sk-incoming-call';
+    box.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:#17212b;color:#fff;padding:16px 20px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,0.55);border:1px solid rgba(56,189,248,0.35);z-index:260000;display:flex;align-items:center;justify-content:space-between;gap:12px;';
+    box.innerHTML = '<div><div style="font-size:12px;color:#38bdf8;font-weight:700;">⚛️ Входящий звонок Sakura</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' + (call.fromName || 'Собеседник') + '</div></div><div style="display:flex;gap:10px;"><button id="inc-accept" style="width:44px;height:44px;border-radius:50%;border:none;background:#22c55e;color:#fff;font-size:19px;cursor:pointer;">📞</button><button id="inc-decline" style="width:44px;height:44px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:19px;cursor:pointer;">📵</button></div>';
+    document.body.appendChild(box);
+
+    box.querySelector('#inc-decline').onclick = async () => {
+      stopRingtone();
+      box.remove();
+      await dbMod.remove(dbMod.ref(db, 'calls/' + user.uid));
+    };
+
+    box.querySelector('#inc-accept').onclick = async () => {
+      stopRingtone();
+      box.remove();
+      await startWebRTCCall(call.fromUid, call.fromName || 'Собеседник', false, call.offer);
+    };
   });
 
   async function openCallModal(peerTitle) {
+    const act = document.querySelector('.chat-item.active');
+    const chatId = act ? act.dataset.chat : 'global';
+    if (!chatId.includes('_') || chatId.startsWith('grp_') || chatId === 'sakura_bot' || chatId === 'sakura_ai') {
+      return alert('Звонки доступны в личных переписках с пользователями');
+    }
+    const parts = chatId.split('_');
+    const peerUid = parts[0] === user.uid ? parts[1] : parts[0];
+    if (!peerUid) return;
+    await startWebRTCCall(peerUid, peerTitle, true, null);
+  }
+  async function startWebRTCCall(peerUid, peerTitle, isCaller, incomingOffer) {
     if (document.getElementById('sk-call-modal')) return;
-    let stream = null;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch {}
+    let localStream = null;
+    try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch {}
+
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:https://google.com' }] });
+    localStream?.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+    const remoteAudio = document.createElement('audio');
+    remoteAudio.autoplay = true;
+    const remoteVideo = document.createElement('video');
+    remoteVideo.id = 'sk-call-video';
+    remoteVideo.autoplay = true; remoteVideo.playsInline = true;
+    remoteVideo.style.cssText = 'display:none;width:260px;height:260px;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;';
+
+    pc.ontrack = (ev) => {
+      if (ev.track.kind === 'video') {
+        remoteVideo.srcObject = ev.streams[0];
+        remoteVideo.style.display = 'block';
+      } else {
+        remoteAudio.srcObject = ev.streams[0];
+      }
+    };
+
+    const callPath = isCaller ? 'calls/' + peerUid : 'calls/' + user.uid;
+    const candPath = callPath + (isCaller ? '/callerCandidates' : '/calleeCandidates');
+    const otherCandPath = callPath + (isCaller ? '/calleeCandidates' : '/callerCandidates');
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) dbMod.push(dbMod.ref(db, candPath), ev.candidate.toJSON());
+    };
+
     const modal = document.createElement('div');
     modal.id = 'sk-call-modal';
     modal.style.cssText = 'position:fixed;inset:0;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;z-index:250000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px;';
-    modal.innerHTML = '<div style="text-align:center;"><div style="font-size:13px;opacity:0.75;">⚛️ Сквозное шифрование Sakura Call</div><h2 style="margin-top:8px;">' + peerTitle + '</h2><div id="sk-call-timer" style="margin-top:6px;opacity:0.85;">Соединение... 00:00</div></div><video id="sk-call-video" autoplay playsinline style="display:none;width:260px;height:260px;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;"></video><div style="display:flex;gap:18px;"><button id="call-toggle-mic" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">🎤</button><button id="call-toggle-cam" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">📷</button><button id="call-end-btn" style="width:56px;height:56px;border-radius:50%;border:none;background:#e53935;color:#fff;font-size:22px;cursor:pointer;">📵</button></div>';
+    modal.innerHTML = '<div style="text-align:center;"><div style="font-size:13px;opacity:0.75;">⚛️ Сквозное шифрование Sakura Call</div><h2 style="margin-top:8px;">' + peerTitle + '</h2><div id="sk-call-timer" style="margin-top:6px;color:#38bdf8;">' + (isCaller ? 'Вызов...' : 'Подключение...') + '</div></div><div id="sk-call-media-box"></div><div style="display:flex;gap:18px;"><button id="call-toggle-mic" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">🎤</button><button id="call-toggle-cam" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">📷</button><button id="call-end-btn" style="width:56px;height:56px;border-radius:50%;border:none;background:#e53935;color:#fff;font-size:22px;cursor:pointer;">📵</button></div>';
+    modal.querySelector('#sk-call-media-box').append(remoteVideo, remoteAudio);
     document.body.appendChild(modal);
 
-    let sec = 0, micMuted = false, camOn = false;
-    const timer = setInterval(() => {
-      sec++;
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      const tEl = document.getElementById('sk-call-timer');
-      if (tEl) tEl.textContent = 'В разговоре • ' + m + ':' + s;
-    }, 1000);
+    let sec = 0, timer = null, micMuted = false, camOn = false;
+    const startTalkTimer = () => {
+      if (timer) return;
+      timer = setInterval(() => {
+        sec++;
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        const tEl = document.getElementById('sk-call-timer');
+        if (tEl) tEl.textContent = 'В разговоре • ' + m + ':' + s;
+      }, 1000);
+    };
+
+    const cleanupCall = async () => {
+      clearInterval(timer);
+      localStream?.getTracks().forEach(t => t.stop());
+      remoteVideo.srcObject?.getTracks().forEach(t => t.stop());
+      pc.close();
+      modal.remove();
+      await dbMod.remove(dbMod.ref(db, callPath));
+    };
+
+    if (isCaller) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await dbMod.set(dbMod.ref(db, callPath), {
+        fromUid: user.uid, fromName: myName, status: 'ringing',
+        offer: { type: offer.type, sdp: offer.sdp }
+      });
+    } else if (incomingOffer) {
+      await pc.setRemoteDescription(new RTCSessionDescription(incomingOffer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await dbMod.update(dbMod.ref(db, callPath), {
+        status: 'connected', answer: { type: answer.type, sdp: answer.sdp }
+      });
+      startTalkTimer();
+    }
+
+    const unsubCall = dbMod.onValue(dbMod.ref(db, callPath), async (s) => {
+      const val = s.val();
+      if (!val) { unsubCall(); cleanupCall(); return; }
+      if (isCaller && val.answer && !pc.currentRemoteDescription) {
+        await pc.setRemoteDescription(new RTCSessionDescription(val.answer));
+        startTalkTimer();
+      }
+    });
+
+    dbMod.onChildAdded(dbMod.ref(db, otherCandPath), (s) => {
+      if (s.exists()) pc.addIceCandidate(new RTCIceCandidate(s.val())).catch(() => {});
+    });
 
     modal.querySelector('#call-toggle-mic').onclick = (ev) => {
       micMuted = !micMuted;
-      stream?.getAudioTracks().forEach(t => t.enabled = !micMuted);
+      localStream?.getAudioTracks().forEach(t => t.enabled = !micMuted);
       ev.target.style.background = micMuted ? '#f59e0b' : 'rgba(255,255,255,0.18)';
     };
+
     modal.querySelector('#call-toggle-cam').onclick = async (ev) => {
-      const vid = document.getElementById('sk-call-video');
       if (!camOn) {
         try {
           const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
-          vid.srcObject = vStream; vid.style.display = 'block'; camOn = true;
-          ev.target.style.background = '#38bdf8';
+          const vTrack = vStream.getVideoTracks()[0];
+          pc.addTrack(vTrack, vStream);
+          remoteVideo.srcObject = vStream; remoteVideo.muted = true; remoteVideo.style.display = 'block';
+          camOn = true; ev.target.style.background = '#38bdf8';
         } catch { alert('Камера недоступна'); }
       } else {
-        vid.srcObject?.getTracks().forEach(t => t.stop());
-        vid.style.display = 'none'; camOn = false;
+        remoteVideo.style.display = 'none'; camOn = false;
         ev.target.style.background = 'rgba(255,255,255,0.18)';
       }
     };
-    modal.querySelector('#call-end-btn').onclick = () => {
-      clearInterval(timer);
-      stream?.getTracks().forEach(t => t.stop());
-      document.getElementById('sk-call-video')?.srcObject?.getTracks().forEach(t => t.stop());
-      modal.remove();
-    };
+
+    modal.querySelector('#call-end-btn').onclick = () => { unsubCall(); cleanupCall(); };
   }
 });

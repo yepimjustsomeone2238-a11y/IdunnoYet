@@ -3,7 +3,7 @@ import { setupGroups } from './groups.js';
 import { askSakuraAI, pushSystemBotMessage } from './ai_bot.js';
 
 const base = "https://" + ["www", "gstatic", "com"].join(".") + "/firebasejs/10.12.2/";
-const { initializeApp } = await import(base + "firebase-app.js");
+const { initializeApp, getApps } = await import(base + "firebase-app.js");
 const authMod = await import(base + "firebase-auth.js");
 const dbMod = await import(base + "firebase-database.js");
 
@@ -18,7 +18,7 @@ const firebaseConfig = {
   measurementId: "G-W1ZDBBJW7N"
 };
 
-const app = initializeApp(firebaseConfig);
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
 const db = dbMod.getDatabase(app);
 
@@ -27,133 +27,27 @@ function notify(title, text, type = 'info') {
   if (!box) return;
   const card = document.createElement('div');
   card.className = 'toast-card ' + type;
-  card.innerHTML = `<div class="toast-title">${title}</div><div class="toast-body">${text}</div>`;
+  card.innerHTML = '<div class="toast-title">' + title + '</div><div class="toast-body">' + text + '</div>';
   box.appendChild(card);
-  setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 300); }, 4200);
+  setTimeout(() => { card.style.opacity = '0'; setTimeout(() => card.remove(), 300); }, 4000);
 }
 
 const savedWp = localStorage.getItem('chat-wp') || 'sakura-live';
 applyWallpaper(savedWp);
-const quickSelect = document.getElementById('quick-wp-select');
-if (quickSelect) {
-  WALLPAPERS.forEach(w => { const o = document.createElement('option'); o.value = w.id; o.textContent = w.name; quickSelect.appendChild(o); });
-  quickSelect.value = savedWp;
-  quickSelect.onchange = () => applyWallpaper(quickSelect.value);
-}
-
-function normalizeUsername(raw) { return raw.trim().replace(/^@+/, '').toLowerCase(); }
-function isValidUsername(u) { return /^[a-z0-9_]{3,20}$/.test(u); }
-
-async function isUsernameTaken(cleanUser, currentUid = null) {
-  const snap = await dbMod.get(dbMod.ref(db, 'usernames/' + cleanUser));
-  if (snap.exists() && snap.val() !== currentUid) return true;
-  const usersSnap = await dbMod.get(dbMod.ref(db, 'users'));
-  if (!usersSnap.exists()) return false;
-  return Object.values(usersSnap.val()).some(u => u.uid !== currentUid && (u.username || '').toLowerCase() === cleanUser);
-}
 
 const isChatPage = window.location.pathname.includes('p1.html');
 
-if (!isChatPage && authMod.isSignInWithEmailLink(auth, window.location.href)) {
-  let savedEmail = localStorage.getItem('pendingEmail') || window.prompt('Подтвердите вашу почту для завершения входа:');
-  if (savedEmail) {
-    authMod.signInWithEmailLink(auth, savedEmail, window.location.href).then(async (res) => {
-      const pendingReg = JSON.parse(localStorage.getItem('pendingReg') || 'null');
-      if (pendingReg && pendingReg.username) {
-        await dbMod.set(dbMod.ref(db, 'usernames/' + pendingReg.username), res.user.uid);
-        await dbMod.set(dbMod.ref(db, 'users/' + res.user.uid), {
-          uid: res.user.uid, name: pendingReg.name, username: pendingReg.username,
-          phone: '', bio: '', privPhone: 'nobody', privDm: 'all', role: 'user', isPremium: false
-        });
-      }
-      localStorage.removeItem('pendingEmail');
-      localStorage.removeItem('pendingReg');
-      window.location.href = 'p1.html';
-    }).catch(e => notify('Ошибка ссылки', e.message, 'error'));
-  }
-}
-
 authMod.onAuthStateChanged(auth, (user) => {
-  if (user && !isChatPage) window.location.href = 'p1.html';
-  else if (!user && isChatPage) window.location.href = 'index.html';
-  else if (user && isChatPage) initMessenger(user);
+  if (user && !isChatPage) {
+    localStorage.setItem('sk_logged_in', '1');
+    window.location.replace('p1.html');
+  } else if (!user && isChatPage) {
+    localStorage.removeItem('sk_logged_in');
+    window.location.replace('index.html');
+  } else if (user && isChatPage) {
+    initMessenger(user);
+  }
 });
-if (!isChatPage) {
-  let authChannel = 'email';
-  let isRegMode = false;
-  let confirmationResult = null;
-
-  const modeEmail = document.getElementById('mode-email');
-  const modePhone = document.getElementById('mode-phone');
-  const emailBlock = document.getElementById('email-block');
-  const phoneBlock = document.getElementById('phone-block');
-  const tabLogin = document.getElementById('tab-login');
-  const tabReg = document.getElementById('tab-reg');
-  const regFields = document.getElementById('reg-fields');
-
-  modeEmail.onclick = () => { authChannel = 'email'; modeEmail.classList.add('active'); modePhone.classList.remove('active'); emailBlock.style.display = 'flex'; phoneBlock.style.display = 'none'; };
-  modePhone.onclick = () => { authChannel = 'phone'; modePhone.classList.add('active'); modeEmail.classList.remove('active'); phoneBlock.style.display = 'flex'; emailBlock.style.display = 'none'; };
-  tabLogin.onclick = () => { isRegMode = false; tabLogin.classList.add('active'); tabReg.classList.remove('active'); regFields.style.display = 'none'; };
-  tabReg.onclick = () => { isRegMode = true; tabReg.classList.add('active'); tabLogin.classList.remove('active'); regFields.style.display = 'flex'; };
-
-  document.getElementById('submit-auth').onclick = async () => {
-    let regData = null;
-    if (isRegMode) {
-      const nick = document.getElementById('reg-nick').value.trim();
-      const cleanUser = normalizeUsername(document.getElementById('reg-username').value);
-      if (!nick) return notify('Укажите имя', 'Введите отображаемое имя.', 'error');
-      if (!isValidUsername(cleanUser)) return notify('Неверный @username', 'Латинские буквы, цифры и _ (3–20 символов).', 'error');
-      if (await isUsernameTaken(cleanUser)) return notify('Имя занято', `Юзернейм @${cleanUser} уже занят.`, 'error');
-      regData = { name: nick, username: cleanUser };
-    }
-
-    try {
-      if (authChannel === 'email') {
-        const email = document.getElementById('auth-email').value.trim();
-        if (!email) return notify('Введите почту', 'Укажите ваш email.', 'error');
-        const actionSettings = { url: window.location.origin + window.location.pathname, handleCodeInApp: true };
-        await authMod.sendSignInLinkToEmail(auth, email, actionSettings);
-        localStorage.setItem('pendingEmail', email);
-        if (regData) localStorage.setItem('pendingReg', JSON.stringify(regData));
-        notify('Письмо отправлено!', `Перейдите по ссылке из письма на ${email} (проверьте Спам), чтобы войти без пароля.`, 'success');
-      } else {
-        const phone = document.getElementById('auth-phone').value.trim();
-        if (!phone) return notify('Введите номер', 'Укажите телефон в формате +380...', 'error');
-        if (!window.recaptchaVerifier) {
-          window.recaptchaVerifier = new authMod.RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
-        }
-        confirmationResult = await authMod.signInWithPhoneNumber(auth, phone, window.recaptchaVerifier);
-        if (regData) localStorage.setItem('pendingReg', JSON.stringify(regData));
-        document.getElementById('sms-code-block').style.display = 'flex';
-        notify('SMS отправлено', `Введите код подтверждения, отправленный на ${phone}.`, 'success');
-      }
-    } catch (e) { notify('Ошибка', e.message, 'error'); }
-  };
-
-  document.getElementById('verify-sms-btn').onclick = async () => {
-    const code = document.getElementById('sms-code').value.trim();
-    if (!code || !confirmationResult) return;
-    try {
-      const res = await confirmationResult.confirm(code);
-      const pendingReg = JSON.parse(localStorage.getItem('pendingReg') || 'null');
-      if (pendingReg && pendingReg.username) {
-        await dbMod.set(dbMod.ref(db, 'usernames/' + pendingReg.username), res.user.uid);
-        await dbMod.set(dbMod.ref(db, 'users/' + res.user.uid), {
-          uid: res.user.uid, name: pendingReg.name, username: pendingReg.username,
-          phone: res.user.phoneNumber || '', bio: '', privPhone: 'nobody', privDm: 'all', role: 'user', isPremium: false
-        });
-      }
-      localStorage.removeItem('pendingReg');
-      window.location.href = 'p1.html';
-    } catch (e) { notify('Неверный код', e.message, 'error'); }
-  };
-}
-
-function maskEmail(email) {
-  if (!email) return 'Не привязана';
-  const [name, domain] = email.split('@');
-  return name.slice(0, 2) + '••••@' + domain;
-}
 async function initMessenger(user) {
   let currentChatId = 'global';
   let activePeerUid = null;
@@ -176,23 +70,21 @@ async function initMessenger(user) {
   if (!sessionStorage.getItem('login_notified')) {
     sessionStorage.setItem('login_notified', '1');
     const code = Math.floor(100000 + Math.random() * 900000);
-    await pushSystemBotMessage(db, dbMod, user.uid, `🔐 Новый вход в аккаунт @${myProfile.username || 'user'}. Код подтверждения сессии: ${code}.`);
+    await pushSystemBotMessage(db, dbMod, user.uid, '🔐 Новый вход в аккаунт @' + (myProfile.username || 'user') + '. Код подтверждения сессии: ' + code + '.');
   }
 
   const onlineRef = dbMod.ref(db, 'users/' + user.uid + '/online');
   dbMod.set(onlineRef, true);
   dbMod.onDisconnect(onlineRef).set(Date.now());
 
-  function applyPrefs() {
-    document.documentElement.style.setProperty('--msg-font', localStorage.getItem('chat-font') || '15px');
-    document.body.classList.toggle('compact-chats', localStorage.getItem('prem-compact') === 'true');
-  }
-  applyPrefs();
+  document.documentElement.style.setProperty('--msg-font', localStorage.getItem('chat-font') || '15px');
+  document.body.classList.toggle('compact-chats', localStorage.getItem('prem-compact') === 'true');
 
   const userModal = document.getElementById('user-modal');
-  document.getElementById('close-user-modal').onclick = () => userModal.style.display = 'none';
+  document.getElementById('close-user-modal').onclick = () => { userModal.style.display = 'none'; };
+
   function openUserCard(uid) {
-    if (uid === 'sakura_system' || uid === 'sakura_ai') return;
+    if (!uid || uid === 'sakura_system' || uid === 'sakura_ai') return;
     const u = allUsers[uid];
     if (!u) return;
     document.getElementById('view-avatar').textContent = (u.name || 'U')[0].toUpperCase();
@@ -211,7 +103,7 @@ async function initMessenger(user) {
     writeBtn.onclick = () => {
       userModal.style.display = 'none';
       const roomId = [user.uid, uid].sort().join('_');
-      switchChat(roomId, u.name + (u.isPremium ? ' ⭐' : ''), u.username ? '@' + u.username : 'Личный чат', document.querySelector(`[data-chat="${roomId}"]`), uid);
+      switchChat(roomId, u.name + (u.isPremium ? ' ⭐' : ''), u.username ? '@' + u.username : 'Личный чат', document.querySelector('[data-chat="' + roomId + '"]'), uid);
     };
     userModal.style.display = 'flex';
   }
@@ -239,27 +131,26 @@ async function initMessenger(user) {
       if (g.title.toLowerCase().includes(q)) {
         const div = document.createElement('div');
         div.className = 'chat-item search-extra';
-        div.innerHTML = `<div class="avatar">🌍</div><div class="chat-info"><div class="chat-name">${g.title}</div><div class="chat-sub">Публичное сообщество</div></div>`;
+        div.innerHTML = '<div class="avatar">🌍</div><div class="chat-info"><div class="chat-name">' + g.title + '</div><div class="chat-sub">Публичное сообщество</div></div>';
         div.onclick = () => switchChat('grp_' + g.id, (g.type === 'channel' ? '📢 ' : '👥 ') + g.title, 'Публичное сообщество', null, null);
         chatList.appendChild(div);
       }
     });
   };
-
   dbMod.onValue(dbMod.ref(db, 'users'), (snap) => {
     allUsers = snap.val() || {};
     if (allUsers[user.uid]) myProfile = allUsers[user.uid];
     chatList.querySelectorAll('.user-contact').forEach(el => el.remove());
 
     Object.values(allUsers).forEach(u => {
-      if (u.uid === user.uid) return;
+      if (!u.uid || u.uid === user.uid) return;
       const roomId = [user.uid, u.uid].sort().join('_');
       const star = u.isPremium ? ' ⭐' : '';
       const dot = (u.online === true && !u.hideOnline) ? ' 🟢' : '';
       const div = document.createElement('div');
       div.className = 'chat-item user-contact' + (currentChatId === roomId ? ' active' : '');
       div.dataset.chat = roomId; div.dataset.type = 'private';
-      div.innerHTML = `<div class="avatar">${(u.name || 'U')[0].toUpperCase()}</div><div class="chat-info"><div class="chat-name">${u.name}${star}${dot}</div><div class="chat-sub">${u.username ? '@' + u.username : 'Участник'}</div></div>`;
+      div.innerHTML = '<div class="avatar">' + (u.name || 'U')[0].toUpperCase() + '</div><div class="chat-info"><div class="chat-name">' + u.name + star + dot + '</div><div class="chat-sub">' + (u.username ? '@' + u.username : 'Участник') + '</div></div>';
       div.onclick = () => switchChat(roomId, u.name + star, u.username ? '@' + u.username : 'Личный чат', div, u.uid);
       chatList.appendChild(div);
     });
@@ -310,15 +201,20 @@ async function initMessenger(user) {
   function formatTelegramText(raw) {
     if (!raw) return '';
     if (/^<(img|video|audio|div)\b/i.test(raw) || raw.startsWith('🎤 Голосовое') || raw.startsWith('📄 Файл:')) {
-      return raw;
+      return raw.replace(/⚡/g, '⚛️');
     }
     let s = raw
+      .replace(/⚡/g, '⚛️')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.14);padding:2px 6px;border-radius:6px;font-family:monospace;font-size:0.9em;">$1</code>')
+      .replace(/```([\s\S]*?)```/g, '<pre class="tg-pre-code">$1</pre>')
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.18);padding:1px 5px;border-radius:5px;font-family:monospace;font-size:0.9em;">$1</code>')
+      .replace(/^&gt;\s?(.*)$/gm, '<div class="tg-quote-block">$1</div>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\*([^*]+)\*/g, '<i>$1</i>')
+      .replace(/__([^_]+)__/g, '<u>$1</u>')
       .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-      .replace(/\|\|([^|]+)\|\|/g, '<span class="tg-spoiler" onclick="this.classList.toggle(\'open\')" title="Показать" style="background:rgba(128,128,128,0.45);color:transparent;border-radius:6px;padding:0 5px;cursor:pointer;transition:0.2s;">$1</span>')
+      .replace(/\|\|([^|]+)\|\|/g, '<span class="tg-spoiler" onclick="this.classList.toggle(\'open\')" title="Показать" style="background:rgba(148,163,184,0.45);color:transparent;border-radius:5px;padding:0 5px;cursor:pointer;transition:0.2s;">$1</span>')
+      .replace(/(^|\s)(@[a-zA-Z0-9_]{3,20})/g, '$1<span class="tg-mention">$2</span>')
       .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">$1</a>');
     return s.replace(/\n/g, '<br>');
   }
@@ -338,7 +234,7 @@ async function initMessenger(user) {
 
     const pinBar = document.getElementById('pinned-bar');
     unsubPin = dbMod.onValue(dbMod.ref(db, pinPath), (s) => {
-      if (s.exists()) { pinBar.style.display = 'flex'; document.getElementById('pinned-text').textContent = `${s.val().sender}: ${s.val().text}`; }
+      if (s.exists()) { pinBar.style.display = 'flex'; document.getElementById('pinned-text').textContent = s.val().sender + ': ' + s.val().text; }
       else pinBar.style.display = 'none';
     });
     document.getElementById('unpin-btn').onclick = () => dbMod.remove(dbMod.ref(db, pinPath));
@@ -346,35 +242,67 @@ async function initMessenger(user) {
     unsubMessages = dbMod.onValue(dbMod.ref(db, path), (snap) => {
       messagesDiv.innerHTML = '';
       const data = snap.val() || {};
-      const showSec = myProfile.isPremium && localStorage.getItem('prem-seconds') === 'true';
+      const entries = Object.entries(data);
 
-      Object.entries(data).forEach(([key, m]) => {
+      if (entries.length === 0) {
+        const emptyBox = document.createElement('div');
+        emptyBox.className = 'tg-empty-chat';
+        emptyBox.innerHTML = '<b>Здесь пока нет сообщений...</b>Отправьте первое сообщение или нажмите сюда, чтобы поздороваться 👋';
+        emptyBox.onclick = () => {
+          const inp = document.getElementById('msg-input');
+          inp.value = 'Привет! 👋';
+          inp.dispatchEvent(new Event('input'));
+          document.getElementById('send-btn')?.click();
+        };
+        messagesDiv.appendChild(emptyBox);
+        return;
+      }
+
+      const showSec = myProfile.isPremium && localStorage.getItem('prem-seconds') === 'true';
+      let lastDateLabel = '';
+
+      entries.forEach(([key, m]) => {
+        const dateLabel = m.dateLabel || 'Сегодня';
+        if (dateLabel !== lastDateLabel) {
+          lastDateLabel = dateLabel;
+          const dPill = document.createElement('div');
+          dPill.className = 'tg-date-pill';
+          dPill.textContent = dateLabel;
+          messagesDiv.appendChild(dPill);
+        }
+
         const isMine = m.uid === user.uid;
         const uInfo = allUsers[m.uid] || {};
         const senderName = m.uid === 'sakura_system' ? '🌸 Sakura ✔' : (m.uid === 'sakura_ai' ? '✨ Sakura AI' : ((uInfo.name || m.sender || 'Участник') + (uInfo.isPremium ? ' ⭐' : '')));
+        const nameCol = uInfo.nameColor || 'var(--sk-accent, #38bdf8)';
+
         const div = document.createElement('div');
         div.className = 'msg' + (isMine ? ' mine' : '');
         div.dataset.key = key;
-        div.style.fontSize = 'var(--msg-font, 15px)';
 
-        const quoteHtml = m.replyTo ? `<div class="reply-quote"><b>${m.replyTo.sender}:</b> ${formatTelegramText(m.replyTo.text)}</div>` : '';
-        const actsHtml = `<span class="msg-actions"><span class="msg-act act-pin" title="Закрепить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span><span class="msg-act act-reply" title="Ответить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>${isMine ? '<span class="msg-act act-edit" title="Изменить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>' : ''}${(isMine || myProfile.role === 'admin') ? '<span class="msg-act act-del" title="Удалить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>' : ''}</span>`;
+        const quoteHtml = m.replyTo ? '<div class="reply-quote"><b>' + m.replyTo.sender + ':</b> ' + formatTelegramText(m.replyTo.text) + '</div>' : '';
+        const actsHtml = '<span class="msg-actions"><span class="msg-act act-pin" title="Закрепить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span><span class="msg-act act-reply" title="Ответить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></span>' + (isMine ? '<span class="msg-act act-edit" title="Изменить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></span>' : '') + ((isMine || myProfile.role === 'admin') ? '<span class="msg-act act-del" title="Удалить"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>' : '') + '</span>';
 
         const reacts = m.reactions || {};
         const emojis = ['🌸', '❤️', '👍', '😂', '🔥', '😮'];
-        const hoverPickerHtml = `<div class="reactions-row">${emojis.map(em => `<button class="react-pill" data-em="${em}">${em}</button>`).join('')}</div>`;
+        const hoverPickerHtml = '<div class="reactions-row">' + emojis.map(em => '<button class="react-pill" data-em="' + em + '">' + em + '</button>').join('') + '</div>';
         const activeReacts = emojis.filter(em => reacts[em] && Object.keys(reacts[em]).length > 0);
         const chosenHtml = activeReacts.length
-          ? `<div class="msg-chosen-reacts">${activeReacts.map(em => {
+          ? '<div class="msg-chosen-reacts">' + activeReacts.map(em => {
               const uMap = reacts[em] || {};
               const cnt = Object.keys(uMap).length;
-              return `<button class="react-pill${uMap[user.uid] ? ' active' : ''}" data-em="${em}">${em} ${cnt}</button>`;
-            }).join('')}</div>`
+              return '<button class="react-pill' + (uMap[user.uid] ? ' active' : '') + '" data-em="' + em + '">' + em + ' ' + cnt + '</button>';
+            }).join('') + '</div>'
           : '';
 
-        div.innerHTML = `${hoverPickerHtml}<div class="msg-top"><b class="sender-link">${senderName}</b><span>${m.edited ? 'изм. ' : ''}${showSec && m.timeFull ? m.timeFull : (m.time || '')}${actsHtml}</span></div>${quoteHtml}<div>${formatTelegramText(m.text)}</div>${chosenHtml}`;
+        const readers = Object.keys(m.readBy || {}).filter(id => id !== user.uid);
+        const isRead = readers.length > 0 || chatId === 'saved' || chatId === 'sakura_ai' || chatId === 'sakura_bot';
+        const checksHtml = isMine ? '<span style="color:' + (isRead ? '#38bdf8' : 'inherit') + ';font-weight:700;margin-left:3px;">' + (isRead ? '✓✓' : '✓') + '</span>' : '';
+        const timeStr = (m.edited ? 'изм. ' : '') + (showSec && m.timeFull ? m.timeFull : (m.time || '')) + checksHtml;
 
-        div.querySelector('.sender-link').onclick = () => openUserCard(m.uid);
+        div.innerHTML = hoverPickerHtml + actsHtml + '<div class="msg-sender-row"><b class="sender-link" style="color:' + nameCol + ';">' + senderName + '</b></div>' + quoteHtml + '<div class="msg-body-wrap">' + formatTelegramText(m.text) + '<span class="msg-meta-bottom">' + timeStr + '</span></div>' + chosenHtml;
+
+        div.querySelector('.sender-link')?.addEventListener('click', () => openUserCard(m.uid));
         div.querySelector('.act-pin').onclick = () => dbMod.set(dbMod.ref(db, pinPath), { sender: senderName, text: m.text });
         div.querySelector('.act-reply').onclick = () => { editMsgKey = null; replyContext = { sender: senderName, text: m.text }; document.getElementById('reply-bar-title').textContent = 'Ответ ' + senderName; document.getElementById('reply-bar-text').textContent = m.text; replyBar.style.display = 'flex'; };
         if (isMine) div.querySelector('.act-edit').onclick = () => { replyContext = null; editMsgKey = key; document.getElementById('reply-bar-title').textContent = 'Редактирование'; document.getElementById('reply-bar-text').textContent = m.text; document.getElementById('msg-input').value = m.text; replyBar.style.display = 'flex'; };
@@ -384,13 +312,23 @@ async function initMessenger(user) {
         div.querySelectorAll('.react-pill').forEach(btn => {
           btn.onclick = () => {
             const em = btn.dataset.em;
-            const rRef = dbMod.ref(db, `${path}/${key}/reactions/${em}/${user.uid}`);
+            const rRef = dbMod.ref(db, path + '/' + key + '/reactions/' + em + '/' + user.uid);
             if (reacts[em] && reacts[em][user.uid]) dbMod.remove(rRef);
             else dbMod.set(rRef, true);
           };
         });
         messagesDiv.appendChild(div);
       });
+
+      const isGhost = myProfile.isPremium && localStorage.getItem('prem-ghost') === 'true';
+      if (!isGhost) {
+        entries.forEach(([key, m]) => {
+          if (m.uid && m.uid !== user.uid && (!m.readBy || !m.readBy[user.uid])) {
+            dbMod.set(dbMod.ref(db, path + '/' + key + '/readBy/' + user.uid), true);
+          }
+        });
+      }
+
       messagesDiv.scrollTop = messagesDiv.scrollHeight;
     });
   }
@@ -402,118 +340,42 @@ async function initMessenger(user) {
     if (!text) return;
     const { msgs: path } = getPaths(currentChatId);
     const now = new Date();
+    const dateLabel = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
     const timeObj = { time: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), timeFull: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) };
 
     if (editMsgKey) {
       await dbMod.update(dbMod.ref(db, path + '/' + editMsgKey), { text, edited: true });
     } else {
-      await dbMod.push(dbMod.ref(db, path), { sender: myProfile.name, uid: user.uid, text, replyTo: replyContext, ...timeObj });
+      await dbMod.push(dbMod.ref(db, path), {
+        sender: myProfile.name,
+        uid: user.uid,
+        text,
+        replyTo: replyContext,
+        dateLabel,
+        readBy: { [user.uid]: true },
+        ...timeObj
+      });
       if (currentChatId === 'sakura_ai') {
         const reply = askSakuraAI(text);
-        setTimeout(() => dbMod.push(dbMod.ref(db, path), { sender: '✨ Sakura AI', uid: 'sakura_ai', text: reply, ...timeObj }), 400);
+        setTimeout(() => dbMod.push(dbMod.ref(db, path), {
+          sender: '✨ Sakura AI',
+          uid: 'sakura_ai',
+          text: reply,
+          dateLabel,
+          ...timeObj
+        }), 400);
       } else if (currentChatId === 'sakura_bot') {
         setTimeout(() => pushSystemBotMessage(db, dbMod, user.uid, '📨 Ваше обращение принято службой поддержки Sakura! Оператор рассмотрит его в ближайшее время.'), 500);
       }
     }
-    input.value = ''; cancelReplyEdit();
+    input.value = '';
+    cancelReplyEdit();
   };
+
   document.getElementById('send-btn').onclick = sendMessage;
-  document.getElementById('msg-input').onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
-
-  const settingsModal = document.getElementById('settings-modal');
-  let emailVisible = false;
-  const wpGrid = document.getElementById('wp-grid');
-  WALLPAPERS.forEach(w => {
-    const tile = document.createElement('div');
-    tile.className = 'wp-tile' + (w.id === savedWp ? ' active' : '');
-    tile.style.background = w.bg; tile.textContent = w.name;
-    tile.onclick = () => { wpGrid.querySelectorAll('.wp-tile').forEach(t => t.classList.remove('active')); tile.classList.add('active'); applyWallpaper(w.id); if (quickSelect) quickSelect.value = w.id; };
-    wpGrid.appendChild(tile);
-  });
-
-  document.querySelectorAll('.nav-item[data-sec]').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.sec-panel').forEach(p => p.style.display = 'none');
-      btn.classList.add('active');
-      document.getElementById(btn.dataset.sec).style.display = 'flex';
-      document.getElementById('settings-section-title').textContent = btn.textContent.replace(/^[^\s]+\s/, '');
-    };
-  });
-
-  document.getElementById('open-settings').onclick = () => {
-    document.getElementById('nav-avatar').textContent = (myProfile.name || 'U')[0].toUpperCase();
-    document.getElementById('nav-name').textContent = myProfile.name + (myProfile.isPremium ? ' ⭐' : '');
-    document.getElementById('nav-username').textContent = myProfile.username ? '@' + myProfile.username : 'Задайте @username';
-    document.getElementById('set-nick').value = myProfile.name || '';
-    document.getElementById('set-username').value = myProfile.username || '';
-    document.getElementById('set-bio').value = myProfile.bio || '';
-    document.getElementById('set-phone').value = myProfile.phone || '';
-    document.getElementById('priv-phone').value = myProfile.privPhone || 'nobody';
-    document.getElementById('priv-dm').value = myProfile.privDm || 'all';
-    document.getElementById('priv-hide-online').checked = !!myProfile.hideOnline;
-    document.getElementById('profile-role').textContent = (myProfile.role === 'admin' ? '👑 Администратор' : '👤 Участник') + (myProfile.isPremium ? ' • ⭐ Sakura Premium' : '');
-    emailVisible = false;
-    document.getElementById('masked-email').value = maskEmail(user.email);
-    document.getElementById('sec-verify-badge').textContent = user.email ? (user.emailVerified ? '✅ Почта подтверждена' : '⚠️ Почта привязана') : 'ℹ️ Почта не привязана';
-
-    const buyBtn = document.getElementById('buy-premium-btn');
-    const premBox = document.getElementById('premium-features');
-    if (myProfile.isPremium) {
-      buyBtn.textContent = '✅ Sakura Premium активен'; premBox.style.display = 'flex';
-      document.getElementById('prem-ghost').checked = localStorage.getItem('prem-ghost') === 'true';
-      document.getElementById('prem-seconds').checked = localStorage.getItem('prem-seconds') === 'true';
-      document.getElementById('prem-compact').checked = localStorage.getItem('prem-compact') === 'true';
-    } else { buyBtn.textContent = 'Активировать за 0$'; premBox.style.display = 'none'; }
-    settingsModal.style.display = 'flex';
+  document.getElementById('msg-input').onkeypress = (e) => {
+    if (e.key === 'Enter') sendMessage();
   };
-  document.getElementById('close-settings').onclick = () => settingsModal.style.display = 'none';
-
-  document.getElementById('buy-premium-btn').onclick = async () => {
-    if (myProfile.isPremium) return notify('Уже активно', 'У вас уже подключён Sakura Premium ⭐', 'info');
-    await dbMod.update(userRef, { isPremium: true }); myProfile.isPremium = true;
-    document.getElementById('buy-premium-btn').textContent = '✅ Sakura Premium активен';
-    document.getElementById('premium-features').style.display = 'flex';
-    notify('⭐ Sakura Premium активирован!', 'Подписка за 0$ успешно подключена.', 'success');
-  };
-
-  document.getElementById('toggle-email-btn').onclick = () => {
-    if (!user.email) return;
-    emailVisible = !emailVisible;
-    document.getElementById('masked-email').value = emailVisible ? user.email : maskEmail(user.email);
-  };
-
-  document.getElementById('save-profile-btn').onclick = async () => {
-    const name = document.getElementById('set-nick').value.trim();
-    const cleanUser = normalizeUsername(document.getElementById('set-username').value);
-    if (!name) return notify('Ошибка', 'Имя не может быть пустым.', 'error');
-    if (cleanUser) {
-      if (!isValidUsername(cleanUser)) return notify('Неверный @username', 'Латиница, цифры и _ (3–20 символов).', 'error');
-      if (await isUsernameTaken(cleanUser, user.uid)) return notify('Имя занято', `Юзернейм @${cleanUser} уже занят.`, 'error');
-    }
-    if (myProfile.username && myProfile.username !== cleanUser) await dbMod.remove(dbMod.ref(db, 'usernames/' + myProfile.username));
-    if (cleanUser) await dbMod.set(dbMod.ref(db, 'usernames/' + cleanUser), user.uid);
-
-    const updates = { name, username: cleanUser, bio: document.getElementById('set-bio').value.trim(), phone: document.getElementById('set-phone').value.trim(), privPhone: document.getElementById('priv-phone').value, privDm: document.getElementById('priv-dm').value, hideOnline: document.getElementById('priv-hide-online').checked };
-    await dbMod.update(userRef, updates);
-    await authMod.updateProfile(user, { displayName: name });
-    myProfile = { ...myProfile, ...updates };
-    localStorage.setItem('chat-font', document.getElementById('set-font-size').value);
-    localStorage.setItem('prem-ghost', document.getElementById('prem-ghost').checked);
-    localStorage.setItem('prem-seconds', document.getElementById('prem-seconds').checked);
-    localStorage.setItem('prem-compact', document.getElementById('prem-compact').checked);
-    applyPrefs();
-    notify('Сохранено', 'Настройки профиля применены.', 'success');
-  };
-
-  document.getElementById('bind-email-btn').onclick = async () => {
-    const newEmail = document.getElementById('set-new-email').value.trim();
-    if (!newEmail) return notify('Введите почту', 'Укажите новый email.', 'error');
-    try { await authMod.verifyBeforeUpdateEmail(user, newEmail); notify('Отправлено', `Подтвердите почту по ссылке в письме на ${newEmail}.`, 'success'); }
-    catch (e) { notify('Ошибка', e.message, 'error'); }
-  };
-
-  document.getElementById('logout-btn').onclick = () => authMod.signOut(auth);
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');

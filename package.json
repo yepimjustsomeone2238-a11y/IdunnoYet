@@ -1,0 +1,46 @@
+{
+  "name": "sakura-chat",
+  "version": "3.5.0",
+  "description": "Sakura Chat — Messenger for Windows, Android & Web",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable nsis",
+    "prepare:www": "node -e \"const fs=require('fs'),p=require('path');fs.rmSync('www',{recursive:true,force:true});fs.mkdirSync('www');for(const f of fs.readdirSync('.')){if(['.html','.js','.css','.json','.jpg','.png'].some(e=>f.endsWith(e))&&!['package.json','package-lock.json','electron-main.js'].includes(f))fs.copyFileSync(f,p.join('www',f));}\""
+  },
+  "build": {
+    "appId": "com.sakurachat.app",
+    "productName": "Sakura Chat",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "p1.html",
+      "*.js",
+      "*.css",
+      "manifest.json",
+      "icon.jpg",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.jpg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3",
+    "@capacitor/cli": "^6.1.0",
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/android": "^6.1.0"
+  }
+}
+
