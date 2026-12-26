@@ -34,6 +34,18 @@ const EMOJIS = [
   '🎁','🎂','🍓','🍵','🌙','⭐','🌈','🦋','🐱','🐶','🦊','🐼','🎵','💎'
 ];
 
+const GIF_LIST = [
+  'https://giphy.com',
+  'https://giphy.com',
+  'https://giphy.com',
+  'https://giphy.com',
+  'https://giphy.com',
+  'https://giphy.com'
+];
+
+
+const STICKER_LIST = ['🌸', '🦊', '🐱', '🐼', '🦋', '💖', '✨', '🍓', '🍵', '🎉', '👑', '🔥'];
+
 function getActivePath(uid) {
   const act = document.querySelector('.chat-item.active');
   const id = act ? act.dataset.chat : 'global';
@@ -71,7 +83,7 @@ authMod.onAuthStateChanged(auth, (user) => {
 
   const smileBtn = document.createElement('button');
   smileBtn.id = 'btn-emoji-picker'; smileBtn.type = 'button'; smileBtn.className = 'mc-icon-btn';
-  smileBtn.title = 'Эмодзи'; smileBtn.innerHTML = SVG.smile;
+  smileBtn.title = 'Эмодзи, GIF и Стикеры'; smileBtn.innerHTML = SVG.smile;
 
   const videoNoteBtn = document.createElement('button');
   videoNoteBtn.id = 'btn-video-note'; videoNoteBtn.type = 'button'; videoNoteBtn.className = 'mc-icon-btn';
@@ -106,9 +118,6 @@ authMod.onAuthStateChanged(auth, (user) => {
       picker.style.display = 'none';
       const sb = document.getElementById('inline-chat-search');
       if (sb) { sb.remove(); document.querySelectorAll('#messages .msg').forEach(m => m.style.display = ''); return; }
-      const modal = Array.from(document.querySelectorAll('.modal')).find(m => m.style.display === 'flex');
-      if (modal) { modal.style.display = 'none'; return; }
-      document.body.classList.remove('mob-in-chat');
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -218,19 +227,63 @@ authMod.onAuthStateChanged(auth, (user) => {
       document.body.appendChild(box);
     }
   });
-
+  // Пикер Эмодзи, GIF и Стикеров Сакуры
   const picker = document.createElement('div');
   picker.className = 'mc-picker';
-  const emGrid = document.createElement('div');
-  emGrid.className = 'mc-grid-emoji';
+  picker.innerHTML = '<div class="mc-tabs"><button type="button" class="mc-tab active" data-t="em">😊 Эмодзи</button><button type="button" class="mc-tab" data-t="gif">🎬 GIF</button><button type="button" class="mc-tab" data-t="stk">🌸 Стикеры</button></div>';
+
+  const emGrid = document.createElement('div'); emGrid.className = 'mc-grid-emoji';
+  const gifGrid = document.createElement('div'); gifGrid.className = 'mc-grid-gif'; gifGrid.style.display = 'none';
+  const stkGrid = document.createElement('div'); stkGrid.className = 'mc-grid-emoji'; stkGrid.style.display = 'none';
+
   EMOJIS.forEach(em => {
     const cell = document.createElement('div');
     cell.className = 'mc-emoji-cell'; cell.textContent = em;
     cell.onclick = () => { msgInput.value += em; syncSendBtn(); msgInput.focus(); };
     emGrid.appendChild(cell);
   });
-  picker.appendChild(emGrid);
+
+  GIF_LIST.forEach(url => {
+    const img = document.createElement('img');
+    img.className = 'mc-gif-item'; img.src = url;
+    img.onclick = async () => {
+      picker.style.display = 'none';
+      const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      const html = '<img src="' + url + '" class="chat-sent-img" style="max-width:210px;border-radius:12px;display:block;margin-top:4px;">';
+      await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
+        sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
+      });
+    };
+    gifGrid.appendChild(img);
+  });
+
+  STICKER_LIST.forEach(st => {
+    const cell = document.createElement('div');
+    cell.className = 'mc-emoji-cell'; cell.style.fontSize = '32px'; cell.textContent = st;
+    cell.onclick = async () => {
+      picker.style.display = 'none';
+      const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      const html = '<div style="font-size:64px;line-height:1.1;padding:4px 0;">' + st + '</div>';
+      await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
+        sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
+      });
+    };
+    stkGrid.appendChild(cell);
+  });
+
+  picker.append(emGrid, gifGrid, stkGrid);
   document.body.appendChild(picker);
+
+  picker.querySelectorAll('.mc-tab').forEach(tab => {
+    tab.onclick = (ev) => {
+      ev.stopPropagation();
+      picker.querySelectorAll('.mc-tab').forEach(x => x.classList.remove('active'));
+      tab.classList.add('active');
+      emGrid.style.display = tab.dataset.t === 'em' ? 'grid' : 'none';
+      gifGrid.style.display = tab.dataset.t === 'gif' ? 'grid' : 'none';
+      stkGrid.style.display = tab.dataset.t === 'stk' ? 'grid' : 'none';
+    };
+  });
 
   smileBtn.onclick = (e) => {
     e.stopPropagation();
@@ -397,6 +450,7 @@ authMod.onAuthStateChanged(auth, (user) => {
     if (!peerUid) return;
     await startWebRTCCall(peerUid, peerTitle, true, null);
   }
+
   async function startWebRTCCall(peerUid, peerTitle, isCaller, incomingOffer) {
     if (document.getElementById('sk-call-modal')) return;
     let localStream = null;
