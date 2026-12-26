@@ -1,5 +1,3 @@
-import { showLockOverlay, resetIdleTimer } from './passcode_lock.js';
-
 const base = "https://" + ["www", "gstatic", "com"].join(".") + "/firebasejs/10.12.2/";
 const { initializeApp, getApps } = await import(base + "firebase-app.js");
 const authMod = await import(base + "firebase-auth.js");
@@ -25,6 +23,7 @@ const SVG = {
   smile: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>',
   mic: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08a6.993 6.993 0 0 0 5.91-5.78c.1-.6-.39-1.14-1-1.14z"/></svg>',
   cam: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
+  photoCam: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
   send: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>'
 };
 
@@ -43,7 +42,6 @@ const GIF_LIST = [
   'https://giphy.com'
 ];
 
-
 const STICKER_LIST = ['🌸', '🦊', '🐱', '🐼', '🦋', '💖', '✨', '🍓', '🍵', '🎉', '👑', '🔥'];
 
 function getActivePath(uid) {
@@ -56,6 +54,7 @@ function getActivePath(uid) {
   if (id.startsWith('grp_')) return 'group_messages/' + id.replace('grp_', '');
   return 'private_chats/' + id;
 }
+
 authMod.onAuthStateChanged(auth, (user) => {
   if (!user || !window.location.pathname.includes('p1.html')) return;
 
@@ -69,7 +68,7 @@ authMod.onAuthStateChanged(auth, (user) => {
   const oldSend = document.getElementById('send-btn');
   if (!inputBar || !msgInput || !oldSend) return;
 
-  ['btn-attach-media', 'btn-emoji-picker', 'btn-video-note'].forEach(id => document.getElementById(id)?.remove());
+  ['btn-attach-media', 'btn-emoji-picker', 'btn-video-note', 'btn-snap-cam'].forEach(id => document.getElementById(id)?.remove());
   inputBar.querySelectorAll('.mc-icon-btn').forEach(b => b.remove());
 
   const sendBtn = oldSend.cloneNode(true);
@@ -81,18 +80,22 @@ authMod.onAuthStateChanged(auth, (user) => {
   clipBtn.id = 'btn-attach-media'; clipBtn.type = 'button'; clipBtn.className = 'mc-icon-btn';
   clipBtn.title = 'Прикрепить фото или файл'; clipBtn.innerHTML = SVG.clip;
 
+  const snapCamBtn = document.createElement('button');
+  snapCamBtn.id = 'btn-snap-cam'; snapCamBtn.type = 'button'; snapCamBtn.className = 'mc-icon-btn';
+  snapCamBtn.title = 'Сделать фото с камеры'; snapCamBtn.innerHTML = SVG.photoCam;
+
   const smileBtn = document.createElement('button');
   smileBtn.id = 'btn-emoji-picker'; smileBtn.type = 'button'; smileBtn.className = 'mc-icon-btn';
   smileBtn.title = 'Эмодзи, GIF и Стикеры'; smileBtn.innerHTML = SVG.smile;
 
   const videoNoteBtn = document.createElement('button');
   videoNoteBtn.id = 'btn-video-note'; videoNoteBtn.type = 'button'; videoNoteBtn.className = 'mc-icon-btn';
-  videoNoteBtn.title = 'Видеокружочек'; videoNoteBtn.innerHTML = SVG.cam;
+  videoNoteBtn.title = 'Записать видеокружочек'; videoNoteBtn.innerHTML = SVG.cam;
 
   inputBar.insertBefore(clipBtn, msgInput);
+  inputBar.insertBefore(snapCamBtn, msgInput);
   inputBar.insertBefore(smileBtn, sendBtn);
   inputBar.insertBefore(videoNoteBtn, sendBtn);
-
   const syncSendBtn = () => {
     const hasText = msgInput.value.trim().length > 0;
     sendBtn.innerHTML = hasText ? SVG.send : SVG.mic;
@@ -109,25 +112,21 @@ authMod.onAuthStateChanged(auth, (user) => {
     await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
       sender: myName, uid: user.uid, text, time: now, dateLabel, readBy: { [user.uid]: true }
     });
+    window.TG_SOUND?.play('send');
     msgInput.value = '';
     syncSendBtn();
   };
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      picker.style.display = 'none';
-      const sb = document.getElementById('inline-chat-search');
-      if (sb) { sb.remove(); document.querySelectorAll('#messages .msg').forEach(m => m.style.display = ''); return; }
-    }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+  msgInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && localStorage.getItem('sk-enter-send') !== 'false') {
       e.preventDefault();
-      document.getElementById('search-users')?.focus();
+      sendText();
     }
     if ((e.ctrlKey || e.metaKey) && document.activeElement === msgInput) {
       const k = e.key.toLowerCase();
-      if (k === 'b' || k === 'i') {
+      if (k === 'b' || k === 'i' || k === 'u') {
         e.preventDefault();
-        const wrap = k === 'b' ? '**' : '*';
+        const wrap = k === 'b' ? '**' : (k === 'i' ? '*' : '__');
         const s = msgInput.selectionStart, end = msgInput.selectionEnd;
         const sel = msgInput.value.slice(s, end);
         if (sel) {
@@ -138,17 +137,22 @@ authMod.onAuthStateChanged(auth, (user) => {
     }
   });
 
-  msgInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && localStorage.getItem('sk-enter-send') !== 'false') {
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      sendText();
+      document.getElementById('search-users')?.focus();
+    }
+    if (e.key === 'Escape') {
+      picker.style.display = 'none';
+      const sb = document.getElementById('inline-chat-search');
+      if (sb) { sb.remove(); document.querySelectorAll('#messages .msg').forEach(m => m.style.display = ''); }
     }
   });
+
   function openImagePreviewModal(dataUrl) {
     const ov = document.createElement('div');
-    ov.className = 'modal';
-    ov.style.display = 'flex';
-    ov.innerHTML = '<div class="modal-card" style="max-width:380px;"><div class="modal-header"><h3>Отправить фото</h3><button type="button" id="mc-img-cls" class="icon-btn">✕</button></div><img src="' + dataUrl + '" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#0e1621;"><input type="text" id="mc-img-caption" placeholder="Добавить подпись..."><button type="button" id="mc-img-send" class="btn-primary">🌸 Отправить</button></div>';
+    ov.className = 'modal'; ov.style.display = 'flex';
+    ov.innerHTML = '<div class="modal-card" style="max-width:380px;"><div class="modal-header"><h3>Отправить фото</h3><button type="button" id="mc-img-cls" class="icon-btn">✕</button></div><img src="' + dataUrl + '" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#0e1621;"><input type="text" id="mc-img-caption" placeholder="Добавить подпись..."><button type="button" id="mc-img-send" class="btn-primary">Отправить</button></div>';
     document.body.appendChild(ov);
     const capInp = ov.querySelector('#mc-img-caption');
     capInp.focus();
@@ -161,6 +165,7 @@ authMod.onAuthStateChanged(auth, (user) => {
       await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
         sender: myName, uid: user.uid, text: html, time: now, dateLabel, readBy: { [user.uid]: true }
       });
+      window.TG_SOUND?.play('send');
       ov.remove();
     };
     ov.querySelector('#mc-img-send').onclick = doSend;
@@ -183,25 +188,32 @@ authMod.onAuthStateChanged(auth, (user) => {
     r.readAsDataURL(file);
   }
 
-  msgInput.addEventListener('paste', (e) => {
-    const items = e.clipboardData?.items || [];
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        e.preventDefault();
-        const file = item.getAsFile();
-        if (file) processImageFile(file);
-        break;
-      }
+  // Живой фотоснимок с веб-камеры / камеры телефона
+  snapCamBtn.onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 540 }, audio: false });
+      const ov = document.createElement('div');
+      ov.className = 'modal'; ov.style.display = 'flex';
+      ov.innerHTML = '<div class="modal-card" style="max-width:400px;"><div class="modal-header"><h3>Камера</h3><button type="button" id="cam-snap-cls" class="icon-btn">✕</button></div><video id="cam-snap-vid" autoplay playsinline style="width:100%;border-radius:12px;background:#000;"></video><button type="button" id="cam-snap-take" class="btn-primary">Сделать снимок</button></div>';
+      document.body.appendChild(ov);
+      const vid = ov.querySelector('#cam-snap-vid');
+      vid.srcObject = stream;
+      const stopCam = () => { stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+      ov.querySelector('#cam-snap-cls').onclick = stopCam;
+      ov.querySelector('#cam-snap-take').onclick = () => {
+        const c = document.createElement('canvas');
+        c.width = vid.videoWidth || 640; c.height = vid.videoHeight || 480;
+        c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL('image/jpeg', 0.85);
+        stopCam();
+        openImagePreviewModal(dataUrl);
+      };
+    } catch {
+      alert('Нет доступа к камере');
     }
-  });
-
-  const fileInp = document.createElement('input');
-  fileInp.type = 'file'; fileInp.style.display = 'none';
-  document.body.appendChild(fileInp);
-  clipBtn.onclick = () => fileInp.click();
-
-  fileInp.onchange = (e) => {
-    const file = e.target.files[0];
+  };
+  // Вставка картинок Ctrl+V и перетаскивание файлов мышкой (Drag & Drop)
+  const handleAnyFile = (file) => {
     if (!file) return;
     if (file.type.startsWith('image/')) {
       processImageFile(file);
@@ -209,11 +221,38 @@ authMod.onAuthStateChanged(auth, (user) => {
       const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
       const kb = Math.max(1, Math.round(file.size / 1024));
       dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
-        sender: myName, uid: user.uid, text: '📄 Файл: <b>' + file.name + '</b> (' + kb + ' КБ)', time: now, readBy: { [user.uid]: true }
+        sender: myName, uid: user.uid, text: 'Файл: <b>' + file.name + '</b> (' + kb + ' КБ)', time: now, readBy: { [user.uid]: true }
       });
+      window.TG_SOUND?.play('send');
     }
-    fileInp.value = '';
   };
+
+  msgInput.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        e.preventDefault();
+        handleAnyFile(item.getAsFile());
+        break;
+      }
+    }
+  });
+
+  const chatMainEl = document.querySelector('.chat-main');
+  chatMainEl?.addEventListener('dragover', (e) => { e.preventDefault(); chatMainEl.style.outline = '2px dashed var(--sk-accent, #38bdf8)'; });
+  chatMainEl?.addEventListener('dragleave', () => { chatMainEl.style.outline = ''; });
+  chatMainEl?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    chatMainEl.style.outline = '';
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleAnyFile(file);
+  });
+
+  const fileInp = document.createElement('input');
+  fileInp.type = 'file'; fileInp.style.display = 'none';
+  document.body.appendChild(fileInp);
+  clipBtn.onclick = () => fileInp.click();
+  fileInp.onchange = (e) => { handleAnyFile(e.target.files[0]); fileInp.value = ''; };
 
   document.addEventListener('click', (e) => {
     if (e.target.classList.contains('chat-sent-img')) {
@@ -227,10 +266,11 @@ authMod.onAuthStateChanged(auth, (user) => {
       document.body.appendChild(box);
     }
   });
-  // Пикер Эмодзи, GIF и Стикеров Сакуры
+
+  // Пикер Эмодзи, GIF и Стикеров
   const picker = document.createElement('div');
   picker.className = 'mc-picker';
-  picker.innerHTML = '<div class="mc-tabs"><button type="button" class="mc-tab active" data-t="em">😊 Эмодзи</button><button type="button" class="mc-tab" data-t="gif">🎬 GIF</button><button type="button" class="mc-tab" data-t="stk">🌸 Стикеры</button></div>';
+  picker.innerHTML = '<div class="mc-tabs"><button type="button" class="mc-tab active" data-t="em">Эмодзи</button><button type="button" class="mc-tab" data-t="gif">GIF</button><button type="button" class="mc-tab" data-t="stk">Стикеры</button></div>';
 
   const emGrid = document.createElement('div'); emGrid.className = 'mc-grid-emoji';
   const gifGrid = document.createElement('div'); gifGrid.className = 'mc-grid-gif'; gifGrid.style.display = 'none';
@@ -253,6 +293,7 @@ authMod.onAuthStateChanged(auth, (user) => {
       await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
         sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
       });
+      window.TG_SOUND?.play('send');
     };
     gifGrid.appendChild(img);
   });
@@ -267,6 +308,7 @@ authMod.onAuthStateChanged(auth, (user) => {
       await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
         sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
       });
+      window.TG_SOUND?.play('send');
     };
     stkGrid.appendChild(cell);
   });
@@ -290,6 +332,8 @@ authMod.onAuthStateChanged(auth, (user) => {
     picker.style.display = picker.style.display === 'flex' ? 'none' : 'flex';
   };
   document.addEventListener('click', (e) => { if (!picker.contains(e.target) && e.target !== smileBtn) picker.style.display = 'none'; });
+
+  // Голосовые сообщения, видеокружочки и WebRTC-звонки
   let recorder = null, mediaChunks = [], recTimer = null, recSec = 0, recMode = 'audio';
   const recBar = document.createElement('div');
   recBar.className = 'mc-rec-bar';
@@ -301,6 +345,7 @@ authMod.onAuthStateChanged(auth, (user) => {
     recBar.style.display = 'none';
     document.getElementById('sk-vnote-preview')?.remove();
     clipBtn.style.display = 'flex';
+    snapCamBtn.style.display = 'flex';
     msgInput.style.display = 'block';
     smileBtn.style.display = 'flex';
     syncSendBtn();
@@ -315,10 +360,11 @@ authMod.onAuthStateChanged(auth, (user) => {
           const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
           const html = recMode === 'video'
             ? '<video src="' + reader.result + '" controls playsinline style="width:190px;height:190px;border-radius:50%;object-fit:cover;border:3px solid var(--sk-accent,#e75480);display:block;margin-top:4px;"></video>'
-            : '🎤 Голосовое (' + recSec + ' сек)<br><audio controls src="' + reader.result + '" class="sk-voice-audio"></audio>';
+            : 'Голосовое (' + recSec + ' сек)<br><audio controls src="' + reader.result + '" class="sk-voice-audio"></audio>';
           await dbMod.push(dbMod.ref(db, getActivePath(user.uid)), {
             sender: myName, uid: user.uid, text: html, time: now, readBy: { [user.uid]: true }
           });
+          window.TG_SOUND?.play('send');
         };
         reader.readAsDataURL(blob);
       };
@@ -345,7 +391,7 @@ authMod.onAuthStateChanged(auth, (user) => {
         document.body.appendChild(prev);
       }
 
-      clipBtn.style.display = 'none'; msgInput.style.display = 'none'; smileBtn.style.display = 'none'; videoNoteBtn.style.display = 'none';
+      clipBtn.style.display = 'none'; snapCamBtn.style.display = 'none'; msgInput.style.display = 'none'; smileBtn.style.display = 'none'; videoNoteBtn.style.display = 'none';
       recBar.style.display = 'flex';
       sendBtn.innerHTML = SVG.send;
       recBar.querySelector('#mc-rec-time').textContent = '0:00';
@@ -356,7 +402,7 @@ authMod.onAuthStateChanged(auth, (user) => {
         if (recSec >= 30) stopRecording(true);
       }, 1000);
     } catch {
-      alert(mode === 'video' ? 'Нет доступа к камере и микрофону.' : 'Нет доступа к микрофону.');
+      alert(mode === 'video' ? 'Нет доступа к камере и микрофону' : 'Нет доступа к микрофону');
     }
   }
 
@@ -388,23 +434,12 @@ authMod.onAuthStateChanged(auth, (user) => {
     }
     if (e.target.closest('#hdr-voice-call')) openCallModal(document.getElementById('current-chat-title')?.textContent || 'Собеседник');
   });
+
   let ringInterval = null;
   function startRingtone() {
     stopRingtone();
-    const beep = () => {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine'; o.frequency.value = 520;
-        g.gain.setValueAtTime(0.12, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(); o.stop(ctx.currentTime + 0.45);
-      } catch {}
-    };
-    beep();
-    ringInterval = setInterval(beep, 1600);
+    window.TG_SOUND?.play('ring');
+    ringInterval = setInterval(() => window.TG_SOUND?.play('ring'), 1600);
   }
   function stopRingtone() {
     if (ringInterval) { clearInterval(ringInterval); ringInterval = null; }
@@ -423,20 +458,11 @@ authMod.onAuthStateChanged(auth, (user) => {
     const box = document.createElement('div');
     box.id = 'sk-incoming-call';
     box.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);width:min(360px,92vw);background:#17212b;color:#fff;padding:16px 20px;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,0.55);border:1px solid rgba(56,189,248,0.35);z-index:260000;display:flex;align-items:center;justify-content:space-between;gap:12px;';
-    box.innerHTML = '<div><div style="font-size:12px;color:#38bdf8;font-weight:700;">⚛️ Входящий звонок Sakura</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' + (call.fromName || 'Собеседник') + '</div></div><div style="display:flex;gap:10px;"><button id="inc-accept" style="width:44px;height:44px;border-radius:50%;border:none;background:#22c55e;color:#fff;font-size:19px;cursor:pointer;">📞</button><button id="inc-decline" style="width:44px;height:44px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:19px;cursor:pointer;">📵</button></div>';
+    box.innerHTML = '<div><div style="font-size:12px;color:#38bdf8;font-weight:700;">Входящий звонок Sakura</div><div style="font-size:16px;font-weight:700;margin-top:2px;">' + (call.fromName || 'Собеседник') + '</div></div><div style="display:flex;gap:10px;"><button id="inc-accept" style="width:44px;height:44px;border-radius:50%;border:none;background:#22c55e;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Да</button><button id="inc-decline" style="width:44px;height:44px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Нет</button></div>';
     document.body.appendChild(box);
 
-    box.querySelector('#inc-decline').onclick = async () => {
-      stopRingtone();
-      box.remove();
-      await dbMod.remove(dbMod.ref(db, 'calls/' + user.uid));
-    };
-
-    box.querySelector('#inc-accept').onclick = async () => {
-      stopRingtone();
-      box.remove();
-      await startWebRTCCall(call.fromUid, call.fromName || 'Собеседник', false, call.offer);
-    };
+    box.querySelector('#inc-decline').onclick = async () => { stopRingtone(); box.remove(); await dbMod.remove(dbMod.ref(db, 'calls/' + user.uid)); };
+    box.querySelector('#inc-accept').onclick = async () => { stopRingtone(); box.remove(); await startWebRTCCall(call.fromUid, call.fromName || 'Собеседник', false, call.offer); };
   });
 
   async function openCallModal(peerTitle) {
@@ -456,37 +482,44 @@ authMod.onAuthStateChanged(auth, (user) => {
     let localStream = null;
     try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch {}
 
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:https://google.com' }] });
+    const stunHost = ['stun', 'l', 'google', 'com'].join('.');
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:' + stunHost + ':19302' }] });
+
     localStream?.getTracks().forEach(t => pc.addTrack(t, localStream));
 
-    const remoteAudio = document.createElement('audio');
-    remoteAudio.autoplay = true;
+    const remoteAudio = document.createElement('audio'); remoteAudio.autoplay = true;
     const remoteVideo = document.createElement('video');
-    remoteVideo.id = 'sk-call-video';
-    remoteVideo.autoplay = true; remoteVideo.playsInline = true;
+    remoteVideo.id = 'sk-call-video'; remoteVideo.autoplay = true; remoteVideo.playsInline = true;
     remoteVideo.style.cssText = 'display:none;width:260px;height:260px;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;';
 
     pc.ontrack = (ev) => {
-      if (ev.track.kind === 'video') {
-        remoteVideo.srcObject = ev.streams[0];
-        remoteVideo.style.display = 'block';
-      } else {
-        remoteAudio.srcObject = ev.streams[0];
-      }
+      if (ev.track.kind === 'video') { remoteVideo.srcObject = ev.streams[0]; remoteVideo.style.display = 'block'; }
+      else { remoteAudio.srcObject = ev.streams[0]; }
     };
 
     const callPath = isCaller ? 'calls/' + peerUid : 'calls/' + user.uid;
     const candPath = callPath + (isCaller ? '/callerCandidates' : '/calleeCandidates');
     const otherCandPath = callPath + (isCaller ? '/calleeCandidates' : '/callerCandidates');
 
-    pc.onicecandidate = (ev) => {
-      if (ev.candidate) dbMod.push(dbMod.ref(db, candPath), ev.candidate.toJSON());
-    };
+    pc.onicecandidate = (ev) => { if (ev.candidate) dbMod.push(dbMod.ref(db, candPath), ev.candidate.toJSON()); };
 
     const modal = document.createElement('div');
     modal.id = 'sk-call-modal';
     modal.style.cssText = 'position:fixed;inset:0;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;z-index:250000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:48px 20px;';
-    modal.innerHTML = '<div style="text-align:center;"><div style="font-size:13px;opacity:0.75;">⚛️ Сквозное шифрование Sakura Call</div><h2 style="margin-top:8px;">' + peerTitle + '</h2><div id="sk-call-timer" style="margin-top:6px;color:#38bdf8;">' + (isCaller ? 'Вызов...' : 'Подключение...') + '</div></div><div id="sk-call-media-box"></div><div style="display:flex;gap:18px;"><button id="call-toggle-mic" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">🎤</button><button id="call-toggle-cam" style="width:56px;height:56px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;cursor:pointer;">📷</button><button id="call-end-btn" style="width:56px;height:56px;border-radius:50%;border:none;background:#e53935;color:#fff;font-size:22px;cursor:pointer;">📵</button></div>';
+    modal.innerHTML = [
+      '<div style="text-align:center;">',
+      '<div style="font-size:13px;opacity:0.75;">Сквозное шифрование Sakura Call</div>',
+      '<h2 style="margin-top:8px;">' + peerTitle + '</h2>',
+      '<div id="sk-call-timer" style="margin-top:6px;color:#38bdf8;">' + (isCaller ? 'Вызов...' : 'Подключение...') + '</div>',
+      '</div>',
+      '<div id="sk-call-media-box"></div>',
+      '<div style="display:flex;gap:14px;">',
+      '<button id="call-toggle-mic" style="padding:12px 18px;border-radius:24px;border:none;background:rgba(255,255,255,0.18);color:#fff;font-weight:600;cursor:pointer;">Микрофон</button>',
+      '<button id="call-toggle-cam" style="padding:12px 18px;border-radius:24px;border:none;background:rgba(255,255,255,0.18);color:#fff;font-weight:600;cursor:pointer;">Камера</button>',
+      '<button id="call-end-btn" style="padding:12px 20px;border-radius:24px;border:none;background:#e53935;color:#fff;font-weight:700;cursor:pointer;">Завершить</button>',
+      '</div>'
+    ].join('');
+
     modal.querySelector('#sk-call-media-box').append(remoteVideo, remoteAudio);
     document.body.appendChild(modal);
 
