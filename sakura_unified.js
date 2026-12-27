@@ -1259,3 +1259,55 @@ authMod.onAuthStateChanged(auth, (user) => {
   });
 });
 
+// =========================================================
+// ГАРАНТИРОВАННОЕ ПЕРЕКЛЮЧЕНИЕ ЧАТОВ НА ТЕЛЕФОНЕ (TOUCH + CLICK)
+// =========================================================
+(function fixMobileChatNavigation() {
+  const isMobileView = () => window.innerWidth <= 900;
+
+  const openChatScreen = () => {
+    if (!isMobileView()) return;
+    document.body.classList.add('mob-in-chat');
+    const sb = document.querySelector('.sidebar');
+    const cm = document.querySelector('.chat-main');
+    if (sb) sb.style.setProperty('display', 'none', 'important');
+    if (cm) cm.style.setProperty('display', 'flex', 'important');
+  };
+
+  const closeChatScreen = () => {
+    document.body.classList.remove('mob-in-chat', 'mobile-chat-open');
+    const sb = document.querySelector('.sidebar');
+    const cm = document.querySelector('.chat-main');
+    if (isMobileView()) {
+      if (sb) sb.style.setProperty('display', 'flex', 'important');
+      if (cm) cm.style.setProperty('display', 'none', 'important');
+    } else {
+      if (sb) sb.style.removeProperty('display');
+      if (cm) cm.style.removeProperty('display');
+    }
+  };
+
+  // Срабатывает мгновенно при касании/клике на любой контакт, группу, канал или бота
+  ['pointerup', 'click'].forEach(evtName => {
+    document.addEventListener(evtName, (e) => {
+      const item = e.target.closest('#chat-list .chat-item');
+      if (item && isMobileView()) {
+        setTimeout(openChatScreen, 20);
+      }
+      if (e.target.closest('#mob-back-btn')) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeChatScreen();
+      }
+    }, true);
+  });
+
+  window.addEventListener('resize', () => {
+    if (!isMobileView()) {
+      document.querySelector('.sidebar')?.style.removeProperty('display');
+      document.querySelector('.chat-main')?.style.removeProperty('display');
+    } else if (!document.body.classList.contains('mob-in-chat')) {
+      closeChatScreen();
+    }
+  });
+})();
