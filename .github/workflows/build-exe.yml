@@ -97,7 +97,9 @@ jobs:
           npm init -y
           npm install --save-dev @tauri-apps/cli@2
 
-          $siteUrl = 'https://github.io'
+                    $hostName = @('yepimjustsomeone2238-a11y', 'github', 'io') -join '.'
+          $siteUrl = "https://$hostName/IdunnoYet/"
+
 
           @"
           [package]
