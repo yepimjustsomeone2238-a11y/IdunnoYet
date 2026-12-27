@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sakura-chat-v4.0-mobile-fix';
+const CACHE_NAME = 'sakura-chat-v4.2-clean';
 
 const CORE_ASSETS = [
   './',
@@ -43,6 +43,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (url.origin !== location.origin) return;
 
   event.respondWith(
@@ -54,6 +55,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
   );
 });

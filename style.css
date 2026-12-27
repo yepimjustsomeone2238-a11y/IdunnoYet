@@ -211,3 +211,16 @@ body.sk-dark input, body.sk-dark select { background: #242f3d; color: #fff; bord
   .messages-area { padding: 12px; }
   .msg { max-width: 84%; }
 }
+/* ПРИНУДИТЕЛЬНЫЙ ПРИОРИТЕТ КЛИКОВ ДЛЯ МЕНЮ НАСТРОЕК */
+.sm-overlay {
+  z-index: 240000 !important;
+  pointer-events: auto !important;
+}
+.sm-panel, .sm-panel * {
+  pointer-events: auto !important;
+}
+#open-settings {
+  position: relative !important;
+  z-index: 60 !important;
+  pointer-events: auto !important;
+}

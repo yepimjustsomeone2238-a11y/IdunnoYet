@@ -1,3 +1,5 @@
+import { applyWallpaper } from './wallpapers.js';
+
 const base = "https://" + ["www", "gstatic", "com"].join(".") + "/firebasejs/10.12.2/";
 const { initializeApp, getApps } = await import(base + "firebase-app.js");
 const authMod = await import(base + "firebase-auth.js");
@@ -14,16 +16,23 @@ const firebaseConfig = {
   measurementId: "G-W1ZDBBJW7N"
 };
 
+const EMAILJS_SERVICE = "service_g3bmpsg";
+const EMAILJS_TEMPLATE = "template_9v2xi5l";
+const EMAILJS_KEY = "G80RwADMxlg2szR34";
+
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
 const db = dbMod.getDatabase(app);
 
-// Фирменный стиль кнопки Сакуры и красивых уведомлений на экране входа
+applyWallpaper(localStorage.getItem('chat-wp') || 'sakura-live');
+
+// Фирменный стиль кнопки Сакуры и уведомлений на экране входа
 const sakuraAuthCss = document.createElement('style');
 sakuraAuthCss.textContent = `
   .sakura-petal-btn {
     position: relative;
     overflow: hidden;
+    width: 100%;
     padding: 13px 18px !important;
     border: none !important;
     border-radius: 16px !important;
@@ -82,12 +91,11 @@ function normalizePhone(countryCode, rawNumber) {
   if (digits.startsWith(codeDigits)) {
     digits = digits.slice(codeDigits.length);
   }
-  // Убираем любые ведущие нули (098 -> 98, 050 -> 50 и т.д.)
   digits = digits.replace(/^0+/, '');
   return '+' + codeDigits + digits;
 }
 
-// 2. Нормализация почты (убираем пробелы, приводим к нижнему регистру)
+// 2. Нормализация почты
 function normalizeEmail(rawEmail) {
   const clean = String(rawEmail || '').trim().toLowerCase();
   const parts = clean.split('@');
@@ -107,7 +115,7 @@ function normalizeUsername(raw) {
 function isValidUsername(u) {
   return /^[a-z0-9_]{3,20}$/.test(u);
 }
-// Проверка уникальности @username в базе Firebase
+
 async function checkUsernameAvailable(cleanUser) {
   if (!isValidUsername(cleanUser)) return { ok: false, reason: 'Только латиница, цифры и _ (от 3 до 20 символов)' };
   const reserved = ['admin', 'sakura', 'sakura_ai', 'sakura_bot', 'support', 'saved', 'global'];
@@ -124,7 +132,6 @@ async function checkUsernameAvailable(cleanUser) {
   return { ok: true, reason: `✅ @${cleanUser} свободен` };
 }
 
-// Поиск существующего аккаунта по нормализованному телефону или почте
 async function findExistingUserByContact(contactType, normalizedContact) {
   const allSnap = await dbMod.get(dbMod.ref(db, 'users'));
   if (!allSnap.exists()) return null;
@@ -136,7 +143,32 @@ async function findExistingUserByContact(contactType, normalizedContact) {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+// Отправка реального 6-значного кода на почту через EmailJS REST API
+async function sendEmailCodeViaEmailJS(toEmail, code) {
+  const res = await fetch('https://emailjs.com', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      service_id: EMAILJS_SERVICE,
+      template_id: EMAILJS_TEMPLATE,
+      user_id: EMAILJS_KEY,
+      template_params: {
+        to_email: toEmail,
+        email: toEmail,
+        user_email: toEmail,
+        code: code,
+        passcode: code,
+        otp: code,
+        message: code
+      }
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || 'Ошибка отправки письма');
+  }
+}
+function initSakuraAuthUI() {
   const stepContact = document.getElementById('step-contact');
   const stepCode = document.getElementById('step-code');
   const stepProfile = document.getElementById('step-profile');
@@ -153,11 +185,13 @@ window.addEventListener('DOMContentLoaded', () => {
   const backToContactBtn = document.getElementById('back-to-contact');
   const finishRegBtn = document.getElementById('finish-reg-btn');
 
+  if (!sendCodeBtn || !modeEmail || !modePhone) return;
+
   // Применяем фирменный стиль кнопки Сакуры ко всем основным кнопкам
   [sendCodeBtn, confirmCodeBtn, finishRegBtn].forEach(btn => {
     if (btn) btn.className = 'sakura-petal-btn';
   });
-  if (sendCodeBtn) sendCodeBtn.innerHTML = '🌸 Продолжить';
+  sendCodeBtn.innerHTML = '🌸 Продолжить';
   if (confirmCodeBtn) confirmCodeBtn.innerHTML = '🌸 Подтвердить код';
   if (finishRegBtn) finishRegBtn.innerHTML = '🌸 Войти в Sakura Chat';
 
@@ -165,7 +199,6 @@ window.addEventListener('DOMContentLoaded', () => {
   let confirmationResult = null;
   let generatedEmailCode = null;
   let activeContactValue = '';
-  let rawContactDisplay = '';
   let pendingFirebaseUser = null;
 
   modeEmail.onclick = () => {
@@ -190,7 +223,8 @@ window.addEventListener('DOMContentLoaded', () => {
     stepTitle.textContent = 'Sakura Chat';
     stepDesc.textContent = 'Укажите почту или телефон для входа или регистрации';
   };
-  // ШАГ 1: Отправка кода (как в Telegram — сам определяет вход или регистрацию после проверки)
+
+  // ШАГ 1: Отправка кода (почта через EmailJS / телефон через Firebase SMS)
   sendCodeBtn.onclick = async () => {
     sendCodeBtn.disabled = true;
     try {
@@ -204,7 +238,6 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
         activeContactValue = fullPhone;
-        rawContactDisplay = fullPhone;
 
         if (!window.recaptchaVerifier) {
           window.recaptchaVerifier = new authMod.RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
@@ -224,24 +257,18 @@ window.addEventListener('DOMContentLoaded', () => {
           return;
         }
         activeContactValue = normEmail;
-        rawContactDisplay = rawEmail;
 
-        // Отправляем 6-значный код + резервную ссылку Firebase
         generatedEmailCode = String(Math.floor(100000 + Math.random() * 900000));
         localStorage.setItem('sk_pending_email', normEmail);
         localStorage.setItem('sk_pending_code', generatedEmailCode);
 
-        try {
-          await authMod.sendSignInLinkToEmail(auth, rawEmail, {
-            url: window.location.origin + window.location.pathname,
-            handleCodeInApp: true
-          });
-        } catch {}
+        await sendEmailCodeViaEmailJS(rawEmail, generatedEmailCode);
 
         stepContact.style.display = 'none';
         stepCode.style.display = 'flex';
         stepTitle.textContent = rawEmail;
-        stepDesc.textContent = `Код подтверждения: ${generatedEmailCode} (введите его ниже)`;
+        stepDesc.textContent = 'Мы отправили 6-значный код на вашу почту (проверьте Входящие и Спам)';
+        showToast('Код подтверждения отправлен на ' + rawEmail);
         document.getElementById('verify-code-input').focus();
       }
     } catch (err) {
@@ -251,7 +278,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // ШАГ 2: Проверка кода -> если аккаунт есть, сразу входим; если нет -> открываем регистрацию профиля
+  // ШАГ 2: Проверка кода -> вход в существующий аккаунт или регистрация нового
   confirmCodeBtn.onclick = async () => {
     const code = document.getElementById('verify-code-input').value.trim();
     if (code.length < 6) return showToast('Введите 6-значный код', true);
@@ -273,13 +300,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
       pendingFirebaseUser = fbUser;
 
-      // Проверяем: есть ли уже профиль с этим UID или с этим телефоном/почтой в базе
       const directSnap = await dbMod.get(dbMod.ref(db, 'users/' + fbUser.uid));
       const existingByContact = await findExistingUserByContact(channel, activeContactValue);
 
       if (directSnap.exists() || existingByContact) {
         const targetProfile = directSnap.exists() ? directSnap.val() : existingByContact;
-        // Привязываем текущую сессию к существующему аккаунту без создания дубля
         await dbMod.update(dbMod.ref(db, 'users/' + targetProfile.uid), {
           online: true,
           lastLoginAt: Date.now()
@@ -290,7 +315,6 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Аккаунта нет -> переходим к созданию нового профиля (как в Telegram)
       stepCode.style.display = 'none';
       stepProfile.style.display = 'flex';
       stepTitle.textContent = 'Ваш профиль';
@@ -303,7 +327,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  // Живая проверка уникальности @username при вводе
+  // Живая проверка уникальности @username
   const regUserInp = document.getElementById('reg-username');
   let checkTimer = null;
   const statusHint = document.createElement('div');
@@ -323,7 +347,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }, 300);
   });
 
-  // ШАГ 3: Завершение создания нового аккаунта (строго без дублей)
+  // ШАГ 3: Завершение регистрации нового аккаунта
   finishRegBtn.onclick = async () => {
     if (!pendingFirebaseUser) return;
     const cleanUser = normalizeUsername(document.getElementById('reg-username').value);
@@ -339,7 +363,6 @@ window.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Повторная защита от дубля контакта перед записью
       const duplicate = await findExistingUserByContact(channel, activeContactValue);
       if (duplicate) {
         localStorage.setItem('sk_logged_in', '1');
@@ -372,4 +395,10 @@ window.addEventListener('DOMContentLoaded', () => {
       finishRegBtn.disabled = false;
     }
   };
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSakuraAuthUI);
+} else {
+  initSakuraAuthUI();
+}
