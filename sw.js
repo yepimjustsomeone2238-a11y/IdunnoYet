@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sakura-chat-v3.5-tg';
+const CACHE_NAME = 'sakura-chat-v4.0-mobile-fix';
 
 const CORE_ASSETS = [
   './',
@@ -45,7 +45,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== location.origin) return;
 
-  // Network-First: всегда берём свежие файлы с сервера, если есть интернет, и обновляем кэш
   event.respondWith(
     fetch(event.request)
       .then((res) => {
