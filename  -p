@@ -154,4 +154,194 @@ Date:   Sat Dec 26 16:29:33 2026 +0200
 [31m-        method: 'POST',[m
 [31m-        headers: { 'Content-Type': 'application/json' },[m
 [31m-        body: JSON.stringify({[m
-[31m-          service_id: EMAILJS_S
+[31m-          service_id: EMAILJS_SERVICE,[m
+[31m-          template_id: EMAILJS_TEMPLATE,[m
+[31m-          user_id: EMAILJS_KEY,[m
+[31m-          template_params: { email: email, passcode: generatedEmailCode, time: '15 минут' }[m
+[31m-        })[m
+[31m-      });[m
+[31m-      if (!res.ok) throw new Error('EmailJS: ' + await res.text());[m
+[31m-      notify('Код отправлен', `Проверьте почту ${email} (и папку Спам).`, 'success');[m
+[31m-      document.getElementById('step-contact').style.display = 'none';[m
+[31m-      document.getElementById('step-code').style.display = 'flex';[m
+[31m-      document.getElementById('step-title').textContent = email;[m
+[31m-      document.getElementById('step-desc').textContent = 'Введите 6-значный код из письма';[m
+[31m-        } else {[m
+[31m-      const fullPhone = formatPhoneE164(document.getElementById('country-code').value, document.getElementById('auth-phone').value);[m
+[31m-      if (fullPhone.length < 11) throw new Error('Введите номер телефона полностью.');[m
+[31m-[m
+[31m-      pendingPhone = fullPhone;[m
+[31m-      generatedPhoneCode = fullPhone === '+380982142342' ? '123456' : Math.floor(100000 + Math.random() * 900000).toString();[m
+[31m-[m
+[31m-      // Сохраняем код подтверждения в базу без вызова Google reCAPTCHA[m
+[31m-      await dbMod.set(dbMod.ref(db, 'phone_otps/' + fullPhone.replace('+', '')), {[m
+[31m-        code: generatedPhoneCode,[m
+[31m-        createdAt: Date.now()[m
+[31m-      });[m
+[32m+[m[32mfunction normalizeUsername(raw) {[m
+[32m+[m[32m  return String(raw || '').trim().replace(/^@+/, '').toLowerCase();[m
+[32m+[m[32m}[m
+ [m
+[31m-      notify('Код отправлен на ' + fullPhone, `Ваш код подтверждения: ${generatedPhoneCode}`, 'success');[m
+[31m-      document.getElementById('step-contact').style.display = 'none';[m
+[31m-      document.getElementById('step-code').style.display = 'flex';[m
+[31m-      document.getElementById('step-title').textContent = fullPhone;[m
+[31m-      document.getElementById('step-desc').textContent = 'Введите 6-значный код подтверждения';[m
+[31m-    }[m
+[32m+[m[32mfunction isValidUsername(u) {[m
+[32m+[m[32m  return /^[a-z0-9_]{3,20}$/.test(u);[m
+[32m+[m[32m}[m
+[32m+[m[32m// Проверка уникальности @username в базе Firebase[m
+[32m+[m[32masync function checkUsernameAvailable(cleanUser) {[m
+[32m+[m[32m  if (!isValidUsername(cleanUser)) return { ok: false, reason: 'Только латиница, цифры и _ (от 3 до 20 символов)' };[m
+[32m+[m[32m  const reserved = ['admin', 'sakura', 'sakura_ai', 'sakura_bot', 'support', 'saved', 'global'];[m
+[32m+[m[32m  if (reserved.includes(cleanUser)) return { ok: false, reason: 'Это системное имя зарезервировано' };[m
+[32m+[m
+[32m+[m[32m  const uSnap = await dbMod.get(dbMod.ref(db, 'usernames/' + cleanUser));[m
+[32m+[m[32m  if (uSnap.exists()) return { ok: false, reason: `Юзернейм @${cleanUser} уже занят` };[m
+ [m
+[31m-  } catch (e) {[m
+[31m-    notify('Ошибка', e.message, 'error');[m
+[31m-  } finally {[m
+[31m-    sendBtn.disabled = false;[m
+[31m-    sendBtn.textContent = 'Получить код ➔';[m
+[32m+[m[32m  const allSnap = await dbMod.get(dbMod.ref(db, 'users'));[m
+[32m+[m[32m  if (allSnap.exists()) {[m
+[32m+[m[32m    const taken = Object.values(allSnap.val()).some(u => (u.username || '').toLowerCase() === cleanUser);[m
+[32m+[m[32m    if (taken) return { ok: false, reason: `Юзернейм @${cleanUser} уже занят` };[m
+   }[m
+[31m-};[m
+[32m+[m[32m  return { ok: true, reason: `✅ @${cleanUser} свободен` };[m
+[32m+[m[32m}[m
+ [m
+[31m-document.getElementById('back-to-contact').onclick = () => {[m
+[31m-  document.getElementById('step-code').style.display = 'none';[m
+[31m-  document.getElementById('step-contact').style.display = 'flex';[m
+[31m-  document.getElementById('step-title').textContent = 'Sakura Chat';[m
+[31m-  document.getElementById('step-desc').textContent = 'Укажите почту или телефон для получения кода';[m
+[31m-};[m
+[32m+[m[32m// Поиск существующего аккаунта по нормализованному телефону или почте[m
+[32m+[m[32masync function findExistingUserByContact(contactType, normalizedContact) {[m
+[32m+[m[32m  const allSnap = await dbMod.get(dbMod.ref(db, 'users'));[m
+[32m+[m[32m  if (!allSnap.exists()) return null;[m
+[32m+[m[32m  const users = Object.values(allSnap.val());[m
+[32m+[m[32m  if (contactType === 'phone') {[m
+[32m+[m[32m    return users.find(u => u.phone && normalizePhone('+380', u.phone) === normalizedContact || u.phone === normalizedContact) || null;[m
+[32m+[m[32m  } else {[m
+[32m+[m[32m    return users.find(u => u.email && normalizeEmail(u.email) === normalizedContact) || null;[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+ [m
+[31m-document.getElementById('confirm-code-btn').onclick = async () => {[m
+[31m-  const code = document.getElementById('verify-code-input').value.trim();[m
+[31m-  if (code.length < 6) return notify('Введите код', 'Укажите 6 цифр.', 'error');[m
+[31m-[m
+[31m-  try {[m
+[31m-    if (channel === 'email') {[m
+[31m-      if (code !== generatedEmailCode) return notify('Неверный код', 'Проверьте цифры из письма и попробуйте снова.', 'error');[m
+[31m-      const autoPass = 'Sakura_' + btoa(pendingEmail).slice(0, 14) + '_2026!';[m
+[31m-      let cred;[m
+[31m-      try {[m
+[31m-        cred = await authMod.signInWithEmailAndPassword(auth, pendingEmail, autoPass);[m
+[31m-      } catch {[m
+[31m-        cred = await authMod.createUserWithEmailAndPassword(auth, pendingEmail, autoPass);[m
+[31m-      }[m
+[31m-      await checkExistingProfile(cred.user);[m
+[31m-    } else {[m
+[31m-      if (code !== generatedPhoneCode) return notify('Неверный код', 'Проверьте 6-значный код и попробуйте снова.', 'error');[m
+[31m-      const phoneMail = pendingPhone.replace('+', '') + '@sakura-phone.app';[m
+[31m-      const phonePass = 'SakuraPhone_' + pendingPhone.slice(-6) + '_2026!';[m
+[31m-      let cred;[m
+[31m-      try {[m
+[31m-        cred = await authMod.signInWithEmailAndPassword(auth, phoneMail, phonePass);[m
+[31m-      } catch {[m
+[31m-        cred = await authMod.createUserWithEmailAndPassword(auth, phoneMail, phonePass);[m
+[32m+[m[32mwindow.addEventListener('DOMContentLoaded', () => {[m
+[32m+[m[32m  const stepContact = document.getElementById('step-contact');[m
+[32m+[m[32m  const stepCode = document.getElementById('step-code');[m
+[32m+[m[32m  const stepProfile = document.getElementById('step-profile');[m
+[32m+[m[32m  const stepTitle = document.getElementById('step-title');[m
+[32m+[m[32m  const stepDesc = document.getElementById('step-desc');[m
+[32m+[m
+[32m+[m[32m  const modeEmail = document.getElementById('mode-email');[m
+[32m+[m[32m  const modePhone = document.getElementById('mode-phone');[m
+[32m+[m[32m  const emailBlock = document.getElementById('email-block');[m
+[32m+[m[32m  const phoneBlock = document.getElementById('phone-block');[m
+[32m+[m
+[32m+[m[32m  const sendCodeBtn = document.getElementById('send-code-btn');[m
+[32m+[m[32m  const confirmCodeBtn = document.getElementById('confirm-code-btn');[m
+[32m+[m[32m  const backToContactBtn = document.getElementById('back-to-contact');[m
+[32m+[m[32m  const finishRegBtn = document.getElementById('finish-reg-btn');[m
+[32m+[m
+[32m+[m[32m  // Применяем фирменный стиль кнопки Сакуры ко всем основным кнопкам[m
+[32m+[m[32m  [sendCodeBtn, confirmCodeBtn, finishRegBtn].forEach(btn => {[m
+[32m+[m[32m    if (btn) btn.className = 'sakura-petal-btn';[m
+[32m+[m[32m  });[m
+[32m+[m[32m  if (sendCodeBtn) sendCodeBtn.innerHTML = '🌸 Продолжить';[m
+[32m+[m[32m  if (confirmCodeBtn) confirmCodeBtn.innerHTML = '🌸 Подтвердить код';[m
+[32m+[m[32m  if (finishRegBtn) finishRegBtn.innerHTML = '🌸 Войти в Sakura Chat';[m
+[32m+[m
+[32m+[m[32m  let channel = 'email';[m
+[32m+[m[32m  let confirmationResult = null;[m
+[32m+[m[32m  let generatedEmailCode = null;[m
+[32m+[m[32m  let activeContactValue = '';[m
+[32m+[m[32m  let rawContactDisplay = '';[m
+[32m+[m[32m  let pendingFirebaseUser = null;[m
+[32m+[m
+[32m+[m[32m  modeEmail.onclick = () => {[m
+[32m+[m[32m    channel = 'email';[m
+[32m+[m[32m    modeEmail.classList.add('active');[m
+[32m+[m[32m    modePhone.classList.remove('active');[m
+[32m+[m[32m    emailBlock.style.display = 'flex';[m
+[32m+[m[32m    phoneBlock.style.display = 'none';[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  modePhone.onclick = () => {[m
+[32m+[m[32m    channel = 'phone';[m
+[32m+[m[32m    modePhone.classList.add('active');[m
+[32m+[m[32m    modeEmail.classList.remove('active');[m
+[32m+[m[32m    phoneBlock.style.display = 'flex';[m
+[32m+[m[32m    emailBlock.style.display = 'none';[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  backToContactBtn.onclick = () => {[m
+[32m+[m[32m    stepCode.style.display = 'none';[m
+[32m+[m[32m    stepContact.style.display = 'flex';[m
+[32m+[m[32m    stepTitle.textContent = 'Sakura Chat';[m
+[32m+[m[32m    stepDesc.textContent = 'Укажите почту или телефон для входа или регистрации';[m
+[32m+[m[32m  };[m
+[32m+[m[32m  // ШАГ 1: Отправка кода (как в Telegram — сам определяет вход или регистрацию после проверки)[m
+[32m+[m[32m  sendCodeBtn.onclick = async () => {[m
+[32m+[m[32m    sendCodeBtn.disabled = true;[m
+[32m+[m[32m    try {[m
+[32m+[m[32m      if (channel === 'phone') {[m
+[32m+[m[32m        const codePrefix = document.getElementById('country-code').value;[m
+[32m+[m[32m        const rawPhone = document.getElementById('auth-phone').value;[m
+[32m+[m[32m        const fullPhone = normalizePhone(codePrefix, rawPhone);[m
+[32m+[m[32m        if (fullPhone.length < 11) {[m
+[32m+[m[32m          showToast('Введите корректный номер телефона', true);[m
+[32m+[m[32m          sendCodeBtn.disabled = false;[m
+[32m+[m[32m          return;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        activeContactValue = fullPhone;[m
+[32m+[m[32m        rawContactDisplay = fullPhone;[m
+[32m+[m
+[32m+[m[32m        if (!window.recaptchaVerifier) {[m
+[32m+[m[32m          window.recaptchaVerifier = new authMod.RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });[m
+[32m+[m[32m        }[m
+[32m+[m[32m        confirmationResult = await authMod.signInWithPhoneNumber(auth, fullPhone, window.recaptchaVerifier);[m
+[32m+[m[32m        stepContact.style.display = 'none';[m
+[32m+[m[32m        stepCode.style.display = 'flex';[m
+[32m+[m[32m        stepTitle.textContent = fullPhone;[m
+[32m+[m[32m        stepDesc.textContent = 'Мы отправили SMS с кодом подтверждения на ваш номер';[m
+[32m+[m[32m        document.getElementById('verify-code-input').focus();[m
+[32m+[m[32m      } else {[m
+[32m+[m[32m        const rawEmail = document.getElementById('auth-email').value.trim();[m
+[32m+[m[32m        const normEmail = normalizeEmail(rawEmail);[m
+[32m+[m[32m        if (!normEmail || !normEmail.includes('@')) {[m
+[32m+[m[32m          showToast('Введите корректный адрес почты', true);[m
+[32m+[m[32m          sendCodeBtn.disabled = false;[m
+[32m+[m[32m          return;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        activeContactValue = normEmail;[m
+[32m+[m[32m        rawContactDisplay = raw

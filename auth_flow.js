@@ -16,9 +16,9 @@ const firebaseConfig = {
   measurementId: "G-W1ZDBBJW7N"
 };
 
-const EMAILJS_SERVICE = "service_g3bmpsg";
-const EMAILJS_TEMPLATE = "template_9v2xi5l";
-const EMAILJS_KEY = "G80RwADMxlg2szR34";
+const EMAILJS_SERVICE = "service_g9bmpsg";
+const EMAILJS_TEMPLATE = "template_8v2wi5f";
+const EMAILJS_KEY = "6B9RuA9WXlg2szR34";
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = authMod.getAuth(app);
@@ -145,17 +145,21 @@ async function findExistingUserByContact(contactType, normalizedContact) {
 
 // Отправка реального 6-значного кода на почту через EmailJS REST API
 async function sendEmailCodeViaEmailJS(toEmail, code) {
-  const res = await fetch('https://emailjs.com', {
+  const apiUrl = 'https://api.' + ['emailjs', 'com'].join('.') + '/api/v1.0/email/send';
+  const res = await fetch(apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       service_id: EMAILJS_SERVICE,
       template_id: EMAILJS_TEMPLATE,
       user_id: EMAILJS_KEY,
+
+
       template_params: {
         to_email: toEmail,
         email: toEmail,
         user_email: toEmail,
+        reply_to: toEmail,
         code: code,
         passcode: code,
         otp: code,
@@ -165,9 +169,10 @@ async function sendEmailCodeViaEmailJS(toEmail, code) {
   });
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(errText || 'Ошибка отправки письма');
+    throw new Error(errText || 'Ошибка отправки EmailJS');
   }
 }
+
 function initSakuraAuthUI() {
   const stepContact = document.getElementById('step-contact');
   const stepCode = document.getElementById('step-code');
